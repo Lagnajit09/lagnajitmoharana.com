@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import {
   FiMapPin,
   FiMail,
+  FiCalendar,
   FiSend,
   FiCheckCircle,
   FiAlertCircle,
@@ -93,6 +94,7 @@ const Contact = () => {
           <p className="text-muted leading-relaxed max-w-md">
             Have a project in mind, a role to fill, or just want to say hi? My
             inbox is always open — I'll try to get back to you within 24 hours.
+            Prefer to talk it through? Grab a slot on my calendar.
           </p>
 
           <div className="flex flex-col gap-3">
@@ -104,6 +106,17 @@ const Contact = () => {
                 <FiMail size={16} />
               </span>
               2004lagnajitmoharana@gmail.com
+            </a>
+            <a
+              href="https://cal.com/m-lagnajit"
+              target="_blank"
+              rel="noreferrer"
+              className="group flex items-center gap-3 font-mono text-sm text-muted hover:text-fg transition-colors"
+            >
+              <span className="w-10 h-10 border border-border flex items-center justify-center text-accent-deep group-hover:shadow-hard-sm group-hover:-translate-x-0.5 group-hover:-translate-y-0.5 transition-all">
+                <FiCalendar size={16} />
+              </span>
+              Book a call — cal.com/m-lagnajit
             </a>
             <div className="flex items-center gap-3 font-mono text-sm text-muted">
               <span className="w-10 h-10 border border-border flex items-center justify-center text-accent-deep">

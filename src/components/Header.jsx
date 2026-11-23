@@ -1,6 +1,6 @@
 import { FaGithub, FaLinkedin, FaInstagram } from "react-icons/fa";
 import { FaXTwitter } from "react-icons/fa6";
-import { FiArrowUpRight, FiFileText } from "react-icons/fi";
+import { FiArrowUpRight, FiCalendar, FiFileText } from "react-icons/fi";
 import profile from "../assets/pfp.jpg";
 
 const socials = [
@@ -73,6 +73,14 @@ function Header() {
               className="press inline-flex items-center gap-2 border border-border px-5 py-3 font-mono text-sm font-semibold uppercase tracking-wide text-fg bg-bg shadow-hard"
             >
               Get in touch <FiArrowUpRight size={16} />
+            </a>
+            <a
+              href="https://cal.com/m-lagnajit"
+              target="_blank"
+              rel="noreferrer"
+              className="press inline-flex items-center gap-2 border border-border px-5 py-3 font-mono text-sm font-semibold uppercase tracking-wide text-fg bg-bg shadow-hard"
+            >
+              <FiCalendar size={16} /> Book a call
             </a>
           </div>
 
