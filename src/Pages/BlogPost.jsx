@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
-import { FiArrowLeft, FiClock, FiCalendar, FiSun, FiMoon, FiArrowUp } from "react-icons/fi";
+import { FiArrowLeft, FiClock, FiCalendar, FiArrowUp } from "react-icons/fi";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeRaw from "rehype-raw";
 import rehypeSlug from "rehype-slug";
 import rehypeHighlight from "rehype-highlight";
 import { getPost, formatDate, resolveAsset } from "../lib/posts";
-import { useTheme } from "../context/ThemeContext";
+import ThemeToggle from "../components/ThemeToggle";
 
 const BASE = "https://lagnajitmoharana.web.app";
 
@@ -78,20 +78,6 @@ const Signature = ({ navigate }) => (
     LAGNAJIT<span className="font-mono font-bold text-accent">_M</span>
   </a>
 );
-
-// Theme toggle for the standalone article view (the navbar is hidden here).
-const ThemeToggle = () => {
-  const { theme, toggleTheme } = useTheme();
-  return (
-    <button
-      aria-label="Toggle theme"
-      onClick={toggleTheme}
-      className="p-2 border border-border-soft hover:border-border text-muted hover:text-fg transition-colors"
-    >
-      {theme === "dark" ? <FiSun size={17} /> : <FiMoon size={17} />}
-    </button>
-  );
-};
 
 const NotFound = ({ navigate }) => (
   <div className="max-w-2xl mx-auto px-6 sm:px-8 pt-16 pb-32 min-h-screen text-center">
