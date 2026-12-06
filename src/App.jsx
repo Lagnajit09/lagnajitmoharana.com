@@ -21,7 +21,11 @@ const CHROME_ROUTES = new Set(["/", "/projects", "/blogs"]);
 
 const Chrome = () => {
   const { pathname } = useLocation();
-  return CHROME_ROUTES.has(pathname) ? <Navbar /> : null;
+  // Firebase serves prerendered pages at both /projects and /projects/, while
+  // the prerender always uses the slash-less path — normalise so the server
+  // HTML and the first client render agree.
+  const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  return CHROME_ROUTES.has(path) ? <Navbar /> : null;
 };
 
 function App() {

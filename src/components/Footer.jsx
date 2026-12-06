@@ -45,7 +45,9 @@ const Footer = () => {
         </div>
       </div>
       <p className="font-mono text-xs text-subtle mt-8">
-        © {new Date().getFullYear()} Lagnajit Moharana. All rights reserved.
+        {/* The year can differ between build and visit (Dec → Jan). */}
+        © <span suppressHydrationWarning>{new Date().getFullYear()}</span> Lagnajit
+        Moharana. All rights reserved.
       </p>
     </footer>
   );

@@ -146,9 +146,13 @@ export function formatDate(value) {
   if (!value) return "";
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return value;
+  // `YYYY-MM-DD` parses as UTC midnight; format in UTC too, so the build (UTC
+  // on CI) and a visitor west of UTC show the same day — otherwise the date
+  // shifts back one day and React reports a hydration mismatch.
   return d.toLocaleDateString("en-US", {
     year: "numeric",
     month: "long",
     day: "numeric",
+    timeZone: "UTC",
   });
 }

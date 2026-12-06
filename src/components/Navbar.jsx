@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { FiSun, FiMoon, FiMenu, FiX, FiArrowUpRight } from "react-icons/fi";
-import { useTheme } from "../context/ThemeContext";
+import { FiMenu, FiX, FiArrowUpRight } from "react-icons/fi";
+import ThemeToggle from "./ThemeToggle";
 
 const links = [
   { label: "About", target: "about", type: "section" },
@@ -14,7 +14,6 @@ const links = [
 const Navbar = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { theme, toggleTheme } = useTheme();
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -83,7 +82,7 @@ const Navbar = () => {
               {link.label}
             </a>
           ))}
-          <ThemeToggle theme={theme} toggleTheme={toggleTheme} />
+          <ThemeToggle />
           <button
             onClick={() => goToSection("contact")}
             className="press font-mono text-[0.8rem] font-semibold uppercase tracking-wider bg-accent text-white border border-border px-4 py-2 inline-flex items-center gap-1.5 shadow-hard-sm"
@@ -94,7 +93,7 @@ const Navbar = () => {
 
         {/* Mobile controls */}
         <div className="flex md:hidden items-center gap-2">
-          <ThemeToggle theme={theme} toggleTheme={toggleTheme} />
+          <ThemeToggle />
           <button
             aria-label="Toggle menu"
             onClick={() => setMenuOpen((o) => !o)}
@@ -131,15 +130,5 @@ const Navbar = () => {
     </header>
   );
 };
-
-const ThemeToggle = ({ theme, toggleTheme }) => (
-  <button
-    aria-label="Toggle theme"
-    onClick={toggleTheme}
-    className="p-2 border border-border-soft hover:border-border text-muted hover:text-fg transition-colors"
-  >
-    {theme === "dark" ? <FiSun size={17} /> : <FiMoon size={17} />}
-  </button>
-);
 
 export default Navbar;
