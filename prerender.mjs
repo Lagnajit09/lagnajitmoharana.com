@@ -11,9 +11,11 @@
  *   dist/index.html            ← overwritten with / HTML
  *   dist/projects/index.html   ← /projects HTML
  *   dist/blogs/index.html      ← /blogs HTML
+ *   dist/<slug>/index.html     ← each blog post
+ *   dist/chronicle/…           ← Chronicle index, month pages, write-ups, rss.xml
  */
 
-import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync } from 'fs'
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync, copyFileSync } from 'fs'
 import { resolve, dirname, join } from 'path'
 import { fileURLToPath } from 'url'
 
@@ -101,13 +103,22 @@ function discoverPostRoutes() {
   }
 }
 
-const routes = ['/', '/projects', '/blogs', ...discoverPostRoutes()]
-
 async function prerender() {
   const template = readFileSync(resolve(__dirname, 'dist/index.html'), 'utf-8')
 
   // The SSR build outputs to dist/server/ to avoid clearing dist/index.html
-  const { render } = await import('./dist/server/entry-server.js')
+  const { render, getChronicleRoutes, getChronicleFeed, getChronicleWarnings } = await import(
+    './dist/server/entry-server.js'
+  )
+
+  // Chronicle routes come from the SSR bundle, which already holds the parsed
+  // content (wherever CHRONICLE_DIR pointed at build time).
+  const chronicleRoutes = getChronicleRoutes()
+  const routes = ['/', '/projects', '/blogs', ...discoverPostRoutes(), ...chronicleRoutes.map((r) => r.url)]
+
+  for (const w of getChronicleWarnings()) {
+    console.warn(`  ⚠ Chronicle ${w.file}${w.line ? `:${w.line}` : ''} — ${w.message}`)
+  }
 
   for (const url of routes) {
     const { html: appHtml, helmet } = render(url)
@@ -151,7 +162,9 @@ async function prerender() {
     console.log(`  Prerendered ${url.padEnd(12)} → ${outPath.replace(__dirname, '.').replace(/\\/g, '/')}`)
   }
 
-  writeSitemap()
+  const feed = getChronicleFeed()
+  writeChronicleFeed(feed)
+  writeSitemap(routes, chronicleRoutes, feed.length > 0)
   console.log('\nPrerender complete.')
 }
 
@@ -160,10 +173,23 @@ async function prerender() {
  * PDFs in public/. Generated rather than hand-maintained so it cannot go stale
  * when a post is added or renamed.
  */
-function writeSitemap() {
+function writeSitemap(routes, chronicleRoutes, hasChronicle) {
   const today = new Date().toISOString().slice(0, 10)
+  const chronicleByUrl = new Map(chronicleRoutes.map((r) => [r.url, r]))
 
-  const entries = routes.map((url) => {
+  const entries = routes.flatMap((url) => {
+    const chronicle = chronicleByUrl.get(url)
+    if (chronicle) {
+      // An empty Chronicle is a thin page — keep it out of the index until it has entries.
+      if (!hasChronicle) return []
+      return [{
+        loc: `${SITE}${url}`,
+        lastmod: chronicle.lastmod,
+        changefreq: chronicle.kind === 'index' ? 'weekly' : chronicle.kind === 'note' ? 'yearly' : 'monthly',
+        priority: chronicle.kind === 'index' ? '0.8' : chronicle.kind === 'feed' ? '0.5' : '0.6',
+      }]
+    }
+
     const slug = url.replace(/^\//, '')
     const isPost = slug && existsSync(resolve(__dirname, 'src/content/posts', slug, 'index.md'))
     let lastmod = today
@@ -173,12 +199,12 @@ function writeSitemap() {
       const date = /^\s*date:\s*(\d{4}-\d{2}-\d{2})/m.exec(frontmatter)?.[1]
       if (date) lastmod = date
     }
-    return {
+    return [{
       loc: `${SITE}${url}`,
       lastmod,
       changefreq: isPost ? 'yearly' : 'monthly',
       priority: url === '/' ? '1.0' : isPost ? '0.7' : '0.8',
-    }
+    }]
   })
 
   // Downloadable documents are indexable too.
@@ -206,6 +232,67 @@ function writeSitemap() {
 
   writeFileSync(resolve(__dirname, 'dist/sitemap.xml'), xml)
   console.log(`  Sitemap     → ./dist/sitemap.xml (${entries.length} urls)`)
+}
+
+/**
+ * dist/chronicle/rss.xml — RSS 2.0 feed of the latest Chronicle entries, with
+ * each entry's full HTML. Root-relative links/images are made absolute so feed
+ * readers can load them.
+ *
+ * Opened in a browser, public/chronicle/rss.xsl renders it as a page. Chrome
+ * 158+ has no native XSLT, so the feed also carries Google's xslt-polyfill
+ * (copied next to it: it must be same-origin). The script element has to be a
+ * direct child of <rss> in the XHTML namespace; feed readers ignore it.
+ */
+function writeChronicleFeed(items) {
+  mkdirSync(resolve(__dirname, 'dist/chronicle'), { recursive: true })
+  const polyfillSrc = resolve(__dirname, 'node_modules/xslt-polyfill/xslt-polyfill.min.js')
+  const hasPolyfill = existsSync(polyfillSrc)
+  if (hasPolyfill) copyFileSync(polyfillSrc, resolve(__dirname, 'dist/chronicle/xslt-polyfill.min.js'))
+  else console.warn('  ⚠ xslt-polyfill not installed — rss.xml will only be styled in browsers with native XSLT')
+
+  const esc = (s) =>
+    String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+  const cdata = (s) => `<![CDATA[${s.replace(/]]>/g, ']]]]><![CDATA[>')}]]>`
+  const absolute = (html) => html.replace(/(src|href)="\/(?!\/)/g, `$1="${SITE}/`)
+  const pubDate = (d) => new Date(`${d}T00:00:00Z`).toUTCString()
+
+  const xml = [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<?xml-stylesheet href="/chronicle/rss.xsl" type="text/xsl"?>',
+    '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:chronicle="https://lagnajitmoharana.web.app/chronicle/ns">',
+    hasPolyfill
+      ? '  <script src="/chronicle/xslt-polyfill.min.js" xmlns="http://www.w3.org/1999/xhtml"></script>'
+      : '',
+    '  <channel>',
+    '    <title>Chronicle — Lagnajit Moharana</title>',
+    `    <link>${SITE}/chronicle</link>`,
+    '    <description>A running log of what Lagnajit Moharana is learning — short notes on ML, LLMs, systems and infrastructure.</description>',
+    '    <language>en</language>',
+    `    <atom:link href="${SITE}/chronicle/rss.xml" rel="self" type="application/rss+xml" />`,
+    items.length ? `    <lastBuildDate>${pubDate(items[0].date)}</lastBuildDate>` : '',
+    ...items.map((item) =>
+      [
+        '    <item>',
+        `      <title>${esc(item.title)}</title>`,
+        `      <link>${SITE}${esc(item.url)}</link>`,
+        `      <guid isPermaLink="true">${SITE}${esc(item.url)}</guid>`,
+        `      <pubDate>${pubDate(item.date)}</pubDate>`,
+        ...item.tags.map((t) => `      <category>${esc(t)}</category>`),
+        `      <chronicle:excerpt>${esc(item.excerpt || '')}</chronicle:excerpt>`,
+        `      <description>${cdata(absolute(item.html))}</description>`,
+        '    </item>',
+      ].join('\n')
+    ),
+    '  </channel>',
+    '</rss>',
+    '',
+  ]
+    .filter((line) => line !== '')
+    .join('\n')
+
+  writeFileSync(resolve(__dirname, 'dist/chronicle/rss.xml'), `${xml}\n`)
+  console.log(`  RSS         → ./dist/chronicle/rss.xml (${items.length} entries)`)
 }
 
 prerender().catch((err) => {

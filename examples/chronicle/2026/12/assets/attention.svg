@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 250" font-family="JetBrains Mono, ui-monospace, monospace" font-size="15">
+  <title>Scaled dot-product attention</title>
+  <rect width="680" height="250" fill="#fcf9f8"/>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#141313"/>
+    </marker>
+  </defs>
+  <g fill="#ffffff" stroke="#141313" stroke-width="1.5">
+    <rect x="24" y="48" width="56" height="40"/>
+    <rect x="24" y="118" width="56" height="40"/>
+    <rect x="128" y="78" width="96" height="44"/>
+    <rect x="262" y="78" width="96" height="44"/>
+    <rect x="396" y="78" width="104" height="44" fill="#ff6b35"/>
+    <rect x="538" y="78" width="72" height="44"/>
+    <rect x="538" y="180" width="72" height="40"/>
+  </g>
+  <g fill="#141313" text-anchor="middle" dominant-baseline="central">
+    <text x="52" y="68">Q</text>
+    <text x="52" y="138">K</text>
+    <text x="176" y="100">Q·Kᵀ</text>
+    <text x="310" y="100">÷ √dₖ</text>
+    <text x="448" y="100" fill="#ffffff" font-weight="600">softmax</text>
+    <text x="574" y="100">× V</text>
+    <text x="574" y="200">V</text>
+  </g>
+  <g fill="none" stroke="#141313" stroke-width="1.5" marker-end="url(#arrow)">
+    <path d="M80 68 H104 V92 H126"/>
+    <path d="M80 138 H104 V108 H126"/>
+    <path d="M224 100 H260"/>
+    <path d="M358 100 H394"/>
+    <path d="M500 100 H536"/>
+    <path d="M574 180 V124"/>
+    <path d="M610 100 H660"/>
+  </g>
+  <text x="640" y="80" fill="#7a736f" font-size="12" text-anchor="middle">out</text>
+</svg>

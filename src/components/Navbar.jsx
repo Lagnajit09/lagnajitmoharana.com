@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { FiMenu, FiX, FiArrowUpRight } from "react-icons/fi";
 import ThemeToggle from "./ThemeToggle";
+import { hasChronicle } from "../lib/chronicle";
 
 const links = [
   { label: "About", target: "about", type: "section" },
@@ -9,6 +10,9 @@ const links = [
   { label: "Stack", target: "skills", type: "section" },
   { label: "Projects", target: "/projects", type: "route" },
   { label: "Writing", target: "/blogs", type: "route" },
+  // Hidden until the first entry is published, so the live site never links
+  // to an empty Chronicle.
+  ...(hasChronicle() ? [{ label: "Chronicle", target: "/chronicle", type: "route" }] : []),
 ];
 
 const Navbar = () => {
@@ -71,7 +75,7 @@ const Navbar = () => {
         </a>
 
         {/* Desktop links */}
-        <div className="hidden md:flex items-center gap-7">
+        <div className="hidden md:flex items-center gap-5 lg:gap-7">
           {links.map((link) => (
             <a
               key={link.label}

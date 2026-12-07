@@ -8,76 +8,13 @@ import rehypeRaw from "rehype-raw";
 import rehypeSlug from "rehype-slug";
 import rehypeHighlight from "rehype-highlight";
 import { getPost, formatDate, resolveAsset } from "../lib/posts";
-import ThemeToggle from "../components/ThemeToggle";
+import { makeMarkdownComponents } from "../components/markdown";
+import { Signature, ThemeToggle } from "../components/ArticleChrome";
 
 const BASE = "https://lagnajitmoharana.web.app";
 
-/* --- markdown element overrides ---------------------------------------- */
-const makeComponents = (post) => ({
-  // Plain styled image (inline-safe); relative srcs resolve to bundled assets.
-  img({ node, src, alt, title, ...props }) {
-    return (
-      <img
-        src={resolveAsset(post.assets, src)}
-        alt={alt || ""}
-        title={title}
-        loading="lazy"
-        {...props}
-      />
-    );
-  },
-  // Turn an image-only paragraph into a captioned <figure> (valid block markup).
-  p({ node, children, ...props }) {
-    const only = node?.children?.length === 1 ? node.children[0] : null;
-    if (only && only.type === "element" && only.tagName === "img") {
-      const caption = only.properties?.alt;
-      return (
-        <figure className="blog-figure">
-          {children}
-          {caption ? <figcaption>{caption}</figcaption> : null}
-        </figure>
-      );
-    }
-    return <p {...props}>{children}</p>;
-  },
-  // External links and downloadable documents open in a new tab, so the reader
-  // doesn't lose the article; in-site links behave normally.
-  a({ node, href, children, ...props }) {
-    const newTab =
-      href && (/^https?:\/\//.test(href) || /\.pdf($|[?#])/i.test(href));
-    return (
-      <a
-        href={href}
-        {...(newTab ? { target: "_blank", rel: "noreferrer" } : {})}
-        {...props}
-      >
-        {children}
-      </a>
-    );
-  },
-  // Wrap tables so they can scroll horizontally on small screens.
-  table({ node, children, ...props }) {
-    return (
-      <div className="blog-table-wrap">
-        <table {...props}>{children}</table>
-      </div>
-    );
-  },
-});
-
-// Standalone signature shown in place of the global navbar on article pages.
-const Signature = ({ navigate }) => (
-  <a
-    href="/"
-    onClick={(e) => {
-      e.preventDefault();
-      navigate("/");
-    }}
-    className="font-display font-black text-xl sm:text-2xl tracking-tight text-fg hover:text-accent transition-colors"
-  >
-    LAGNAJIT<span className="font-mono font-bold text-accent">_M</span>
-  </a>
-);
+const makeComponents = (post) =>
+  makeMarkdownComponents({ resolveSrc: (src) => resolveAsset(post.assets, src) });
 
 const NotFound = ({ navigate }) => (
   <div className="max-w-2xl mx-auto px-6 sm:px-8 pt-16 pb-32 min-h-screen text-center">
