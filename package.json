@@ -12,7 +12,9 @@
     "build:ssr": "vite build --ssr src/entry-server.jsx --outDir dist/server",
     "prerender": "node prerender.mjs",
     "lint": "eslint . --ext js,jsx --report-unused-disable-directives --max-warnings 0",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "chronicle": "node scripts/chronicle/cli.mjs",
+    "til": "node scripts/chronicle/cli.mjs til"
   },
   "dependencies": {
     "@emotion/react": "^11.11.4",

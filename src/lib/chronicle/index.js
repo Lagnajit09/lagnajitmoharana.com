@@ -30,6 +30,7 @@ import {
   monthLabel,
   excerpt,
 } from "./parse.js";
+import { posix, safeDecode, isExternal, makeFinder } from "./resolve.js";
 import { parseFrontmatter } from "../frontmatter.js";
 
 /* eslint-disable no-undef */
@@ -41,22 +42,6 @@ export const CHRONICLE_BUILD_DATE =
 const SHOW_DRAFTS = Boolean(import.meta.env?.DEV);
 
 const BASE_PATH = "/chronicle";
-
-const posix = {
-  dirname: (p) => p.slice(0, p.lastIndexOf("/")) || "",
-  basename: (p) => p.slice(p.lastIndexOf("/") + 1),
-  join(dir, rel) {
-    const parts = [];
-    for (const seg of `${dir}/${rel}`.split("/")) {
-      if (!seg || seg === ".") continue;
-      if (seg === "..") parts.pop();
-      else parts.push(seg);
-    }
-    return parts.join("/");
-  },
-};
-
-const monthPrefixOf = (rel) => rel.split("/").slice(0, 2).join("/");
 
 /* ── build the content model ─────────────────────────────────────────── */
 
@@ -136,56 +121,8 @@ for (const [rel, raw] of rawByRel) {
   noteByKey.set(`${year}/${month}/${slug}`, record);
 }
 
-/* ── link resolution ─────────────────────────────────────────────────────
- * Obsidian links by file name (`[[attention.svg]]`) or by path. We try the
- * path relative to the current file, then from the Chronicle root, then by
- * file name — preferring a match in the same month, as Obsidian does.
- */
-const allRels = [...new Set([...fileUrlByRel.keys(), ...rawByRel.keys()])].sort();
-const relsByName = new Map();
-for (const rel of allRels) {
-  const names = [posix.basename(rel).toLowerCase()];
-  if (rel.toLowerCase().endsWith(".md")) names.push(names[0].slice(0, -3));
-  for (const name of names) {
-    if (!relsByName.has(name)) relsByName.set(name, []);
-    relsByName.get(name).push(rel);
-  }
-}
-const relSet = new Set(allRels);
-
-function safeDecode(s) {
-  try {
-    return decodeURIComponent(s);
-  } catch {
-    return s;
-  }
-}
-
-function pickPreferred(list, fromDir) {
-  if (!list?.length) return null;
-  const prefix = `${monthPrefixOf(fromDir)}/`;
-  return list.find((r) => r.startsWith(prefix)) || list[0];
-}
-
-function findRel(target, fromDir) {
-  const t = safeDecode(target.trim()).replace(/\\/g, "/").replace(/^\.\//, "");
-  if (!t) return null;
-  const tryPath = (p) => (relSet.has(p) ? p : relSet.has(`${p}.md`) ? `${p}.md` : null);
-
-  if (t.includes("/")) {
-    const direct = tryPath(posix.join(fromDir, t)) || tryPath(posix.join("", t));
-    if (direct) return direct;
-    const lower = t.toLowerCase();
-    return pickPreferred(
-      allRels.filter((r) => {
-        const rl = r.toLowerCase();
-        return rl.endsWith(`/${lower}`) || rl.endsWith(`/${lower}.md`);
-      }),
-      fromDir
-    );
-  }
-  return tryPath(posix.join(fromDir, t)) || pickPreferred(relsByName.get(t.toLowerCase()), fromDir);
-}
+/* ── link resolution (rules in resolve.js, shared with the CLI) ───────── */
+const findRel = makeFinder([...fileUrlByRel.keys(), ...rawByRel.keys()]);
 
 /** Resolve a link target to `{ kind, url, label }`, or null if not published. */
 function resolveTarget(target, anchor, fromDir) {
@@ -212,8 +149,6 @@ function resolveTarget(target, anchor, fromDir) {
   }
   return null;
 }
-
-const isExternal = (s) => !s || /^([a-z][a-z0-9+.-]*:|\/\/|\/|#)/i.test(s);
 
 /**
  * Resolvers for standard markdown `![](…)` / `[](…)` inside a document in
@@ -248,7 +183,8 @@ for (const record of monthByKey.values()) {
     seen.set(e.date, n);
     if (e.draft && !SHOW_DRAFTS) return;
     const id = n === 1 ? e.date : `${e.date}-${n}`;
-    const body = transform(e.body);
+    // Trim after the transform: a body that was only a %% comment %% is empty.
+    const body = transform(e.body).trim();
     entries.push({
       id,
       date: e.date,
@@ -275,7 +211,7 @@ for (const record of monthByKey.values()) {
     url: record.url,
     dir: record.dir,
     summary: record.summary,
-    intro: record.parsed.intro ? transform(record.parsed.intro) : "",
+    intro: record.parsed.intro ? transform(record.parsed.intro).trim() : "",
     entries,
     tags: [...new Set(entries.flatMap((e) => e.tags))],
     lastDate: entries[0].date,

@@ -24,9 +24,17 @@ import { parseFrontmatter } from "../frontmatter.js";
 export const MONTH_FILE_RE = /^(\d{4})\/(\d{2})\/(\d{4})-(\d{2})\.md$/;
 export const IMAGE_EXT_RE = /\.(png|jpe?g|webp|gif|svg|avif)$/i;
 
+/*
+ * What gets published: markdown plus these asset types, only under a `YYYY/MM/`
+ * folder. One rule for the site build, `chronicle check`, `publish` and `pull`.
+ */
+export const MONTH_DIR_RE = /^\d{4}\/\d{2}\//;
+export const PUBLISHED_EXT_RE = /\.(md|png|jpe?g|webp|gif|svg|avif|pdf)$/i;
+export const isPublishedPath = (rel) => MONTH_DIR_RE.test(rel) && PUBLISHED_EXT_RE.test(rel);
+
 // `## 2026-12-04 · Title` — separator optional (·, •, |, :, —, –, -).
 // A trailing ` ###` closing sequence is dropped; `C#` inside a title is kept.
-const ENTRY_HEADING_RE =
+export const ENTRY_HEADING_RE =
   /^##[ \t]+(\d{4}-\d{2}-\d{2})(?=[ \t·•|:—–-]|$)[ \t]*(?:[·•|:—–-][ \t]*)?(.*?)(?:[ \t]+#+)?[ \t]*$/;
 
 // A line made only of Obsidian-style #tags (letters, digits, _, -, /).
@@ -150,6 +158,7 @@ export function parseMonthFile(raw, { year, month } = {}) {
   let current = null;
   const blocks = [];
   let fence = null;
+  let fenceLine = 0;
 
   splitLines(content).forEach((line, index) => {
     const bare = line.replace(/\r?\n$/, "");
@@ -166,6 +175,7 @@ export function parseMonthFile(raw, { year, month } = {}) {
     }
     if (f) {
       fence = f[1];
+      fenceLine = lineOffset + index + 1;
       append();
       return;
     }
@@ -179,16 +189,30 @@ export function parseMonthFile(raw, { year, month } = {}) {
     append();
   });
 
+  // Warnings carry a `code` so the CLI can decide which ones block a publish.
+  if (fence) {
+    warnings.push({
+      code: "unclosed-fence",
+      line: fenceLine,
+      message: "Code block opened here is never closed; every entry below it is swallowed.",
+    });
+  }
+
   const expectedPrefix = year && month ? `${year}-${month}-` : null;
   const entries = [];
 
   for (const block of blocks) {
     if (!isRealDate(block.date)) {
-      warnings.push({ line: block.line, message: `"${block.date}" is not a real date; entry skipped.` });
+      warnings.push({
+        code: "invalid-date",
+        line: block.line,
+        message: `"${block.date}" is not a real date; entry skipped.`,
+      });
       continue;
     }
     if (expectedPrefix && !block.date.startsWith(expectedPrefix)) {
       warnings.push({
+        code: "wrong-month",
         line: block.line,
         message: `Entry dated ${block.date} is in the ${year}-${month} file.`,
       });
@@ -206,7 +230,7 @@ export function parseMonthFile(raw, { year, month } = {}) {
     tags = [...new Set(tags.filter((t) => t !== "draft"))];
 
     if (!block.title) {
-      warnings.push({ line: block.line, message: `Entry ${block.date} has no title.` });
+      warnings.push({ code: "no-title", line: block.line, message: `Entry ${block.date} has no title.` });
     }
 
     entries.push({

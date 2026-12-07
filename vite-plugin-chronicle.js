@@ -10,40 +10,19 @@
  * This plugin scans the folder itself and emits absolute imports instead, keyed
  * by clean Chronicle-relative paths.
  *
- * Only files under `YYYY/MM/` are included; dot-files and dot-folders
- * (.obsidian, .trash, …) are skipped.
+ * The folder is listed by the same scanner the Chronicle CLI uses
+ * (scripts/chronicle/lib/vault.mjs): only files under `YYYY/MM/`, no dot-files
+ * or dot-folders (.obsidian, .trash, …), and links/junctions are never followed,
+ * so the build can't pick up anything outside the Chronicle folder.
  */
-import fs from "node:fs";
 import path from "node:path";
+import { scanChronicle } from "./scripts/chronicle/lib/vault.mjs";
 
 const VIRTUAL_ID = "virtual:chronicle-content";
 const RESOLVED_ID = `\0${VIRTUAL_ID}`;
 const MD_RE = /\.md$/i;
-const FILE_RE = /\.(png|jpe?g|webp|gif|svg|avif|pdf)$/i;
-const MONTH_DIR_RE = /^\d{4}\/\d{2}\//;
 
-function scan(root) {
-  const out = [];
-  const walk = (dir, rel) => {
-    let items;
-    try {
-      items = fs.readdirSync(dir, { withFileTypes: true });
-    } catch {
-      return; // missing folder → no content
-    }
-    for (const item of items) {
-      if (item.name.startsWith(".")) continue;
-      const childRel = rel ? `${rel}/${item.name}` : item.name;
-      const abs = `${dir}/${item.name}`;
-      if (item.isDirectory()) walk(abs, childRel);
-      else if (item.isFile() && MONTH_DIR_RE.test(childRel) && (MD_RE.test(item.name) || FILE_RE.test(item.name))) {
-        out.push({ rel: childRel, abs });
-      }
-    }
-  };
-  walk(root, "");
-  return out.sort((a, b) => a.rel.localeCompare(b.rel));
-}
+const scan = (root) => scanChronicle(root).files;
 
 export default function chronicle({ dir }) {
   const root = dir.split(path.sep).join("/");
