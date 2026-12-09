@@ -21,6 +21,7 @@ import { resolveRelease, objectKey, objectHash, sha256 } from "../lib/releases.m
 import { CliError, c, log, fmtBytes, plural, fmtTime } from "../lib/ui.mjs";
 
 export const MARKER = ".chronicle-release.json";
+const PARALLEL = 8;
 
 export const options = {
   out: { type: "string", short: "o" },
@@ -57,18 +58,35 @@ export async function run({ config, positionals, values }) {
   fs.mkdirSync(tmp, { recursive: true });
   let bytes = 0;
   try {
-    for (const [p, f] of Object.entries(release.files)) {
-      const buf = await store.get(objectKey(f.object));
-      if (!buf) throw new CliError(`Object for ${p} (${f.object}) is missing from the ${store.label}.`);
-      if (buf.length !== f.size || sha256(buf) !== objectHash(f.object)) {
-        throw new CliError(`Checksum mismatch for ${p} (${f.object}) — the store copy is corrupt. Nothing was replaced.`);
+    const queue = Object.entries(release.files);
+    let failed = false;
+    const worker = async () => {
+      for (let item = queue.shift(); item && !failed; item = queue.shift()) {
+        const [p, f] = item;
+        const dest = path.join(tmp, ...p.split("/"));
+        if (!isInside(tmp, dest)) throw new CliError(`Unsafe path in ${release.id}: ${p}`);
+        const buf = await store.get(objectKey(f.object));
+        if (!buf) throw new CliError(`Object for ${p} (${f.object}) is missing from the ${store.label}.`);
+        if (buf.length !== f.size || sha256(buf) !== objectHash(f.object)) {
+          throw new CliError(`Checksum mismatch for ${p} (${f.object}) — the store copy is corrupt. Nothing was replaced.`);
+        }
+        fs.mkdirSync(path.dirname(dest), { recursive: true });
+        fs.writeFileSync(dest, buf);
+        bytes += buf.length;
       }
-      const dest = path.join(tmp, ...p.split("/"));
-      if (!isInside(tmp, dest)) throw new CliError(`Unsafe path in ${release.id}: ${p}`);
-      fs.mkdirSync(path.dirname(dest), { recursive: true });
-      fs.writeFileSync(dest, buf);
-      bytes += buf.length;
-    }
+    };
+    // A few downloads at a time: quick from R2, gentle on the API.
+    // Wait for every worker before cleaning up, so none writes into a removed folder.
+    const results = await Promise.allSettled(
+      Array.from({ length: Math.min(PARALLEL, queue.length) }, () =>
+        worker().catch((err) => {
+          failed = true;
+          throw err;
+        })
+      )
+    );
+    const rejected = results.find((r) => r.status === "rejected");
+    if (rejected) throw rejected.reason;
     const marker = {
       schema: 1,
       release: release.id,

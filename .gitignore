@@ -17,6 +17,7 @@ firebaseConfig.js
 # Environment variables
 .env
 .env.local
+.env.chronicle
 
 # Chronicle content is pulled from R2 at build time, never committed
 src/content/chronicle/

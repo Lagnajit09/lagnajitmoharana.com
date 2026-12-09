@@ -13,6 +13,8 @@
  *   put(key, body)      → overwrite
  *   putIfAbsent(key, body) → true if created, false if the key already existed
  *   list(prefix)        → keys under "objects/" or "releases/"
+ *   deleteProbe(key)    → remove a `chronicle store verify` test key (nothing else
+ *                         can be deleted until `gc` exists)
  *
  * Keys are checked against a strict allow-list, so a backend can only ever
  * address files inside its own store.
@@ -21,19 +23,29 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { CliError } from "./ui.mjs";
+import { r2Store } from "./store-r2.mjs";
 
+export const PROBE_RE = /^probe\/[0-9a-f]{16}\.txt$/;
 const KEY_RE =
-  /^(?:objects\/sha256-[0-9a-f]{64}\.[a-z0-9]{1,8}|releases\/release-\d{5}\.json|latest\.json|deployments\.jsonl)$/;
+  /^(?:objects\/sha256-[0-9a-f]{64}\.[a-z0-9]{1,8}|releases\/release-\d{5}\.json|latest\.json|deployments\.jsonl|probe\/[0-9a-f]{16}\.txt)$/;
 const PREFIXES = new Set(["objects/", "releases/"]);
 
-function checkKey(key) {
+export function checkKey(key) {
   if (!KEY_RE.test(key)) throw new CliError(`Invalid store key: ${JSON.stringify(key)}`);
   return key;
 }
 
+export function checkPrefix(prefix) {
+  if (!PREFIXES.has(prefix)) throw new CliError(`Invalid store prefix: ${prefix}`);
+  return prefix;
+}
+
+export const isStoreKey = (key) => KEY_RE.test(key);
+
 export function createStore(storeConfig) {
   if (storeConfig.kind === "local") return localStore(storeConfig.dir);
-  throw new CliError(`The "${storeConfig.kind}" store arrives in Phase 4. Use CHRONICLE_STORE=local for now.`);
+  if (storeConfig.kind === "r2") return r2Store(storeConfig.r2);
+  throw new CliError(`Unknown store "${storeConfig.kind}".`);
 }
 
 /** A folder on disk that behaves like the R2 bucket. Writes are atomic. */
@@ -86,15 +98,28 @@ function localStore(dir) {
     },
 
     async list(prefix) {
-      if (!PREFIXES.has(prefix)) throw new CliError(`Invalid store prefix: ${prefix}`);
       let names;
       try {
-        names = fs.readdirSync(path.join(dir, prefix));
+        names = fs.readdirSync(path.join(dir, checkPrefix(prefix)));
       } catch (err) {
         if (err.code === "ENOENT") return [];
         throw err;
       }
       return names.map((n) => `${prefix}${n}`).filter((k) => KEY_RE.test(k));
+    },
+
+    async deleteProbe(key) {
+      if (!PROBE_RE.test(key)) throw new CliError(`Only verify probes can be deleted, not ${key}.`);
+      fs.rmSync(abs(key), { force: true });
+    },
+
+    async probePut(key, body, ifNoneMatch) {
+      if (!PROBE_RE.test(key)) throw new CliError(`Not a probe key: ${key}`);
+      if (!ifNoneMatch) {
+        await this.put(key, body);
+        return { status: 200, code: "" };
+      }
+      return (await this.putIfAbsent(key, body)) ? { status: 200, code: "" } : { status: 412, code: "PreconditionFailed" };
     },
   };
 }

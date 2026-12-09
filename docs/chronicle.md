@@ -105,6 +105,11 @@ npm run chronicle -- pull                          # latest release → src/cont
 npm run chronicle -- --help
 ```
 
+> **PowerShell:** `npm` there is `npm.ps1`, and PowerShell drops the `--`, so npm swallows the
+> options. Use `npm.cmd run til -- …` (or quote it: `npm run til '--' …`). The CLI detects the
+> swallowed options and refuses to run, so nothing lands in the wrong place. Commands without
+> options (`npm run chronicle -- check`) work either way. Git Bash and cmd are unaffected.
+
 - **til** appends `## YYYY-MM-DD · Title` (plus tags and body) to that month's file,
   creating `YYYY/MM/YYYY-MM.md` if needed. It refuses if the file has an unclosed code block.
 - **check** errors (block publishing): entry dated in another month, impossible date,
@@ -130,6 +135,30 @@ npm run chronicle -- --help
   in Phase 4) and the `pull` output.
 
 The site build uses the same scanner, so it follows the same rules.
+
+## The store (Cloudflare R2)
+
+Releases live in a private R2 bucket. The CLI reads its settings from `.env.chronicle`
+(gitignored, never loaded by Vite) — copy `.env.chronicle.example` and fill it in:
+
+```
+CHRONICLE_STORE=r2
+CHRONICLE_R2_ACCOUNT_ID=…
+CHRONICLE_R2_BUCKET=chronicle
+CHRONICLE_R2_ACCESS_KEY_ID=…          ← "Object Read & Write" token
+CHRONICLE_R2_SECRET_ACCESS_KEY=…
+```
+
+```
+npm run chronicle -- store                 # which store, how many releases
+npm run chronicle -- store verify          # read, write, create-only (412) check, clean up
+```
+
+Bucket layout: `objects/sha256-<hash>.<ext>` (each file stored once), `releases/release-NNNNN.json`
+(immutable snapshots, created with `If-None-Match: *` so two publishes can't take the same ID),
+`latest.json`. The read-only token is for GitHub Actions (Phase 5) — check one with
+`store verify --read-only`. Without `.env.chronicle`, the CLI uses the local store
+(`.chronicle-store/`); `CHRONICLE_STORE=local` in the shell also forces it.
 
 ## Publishing
 
