@@ -515,6 +515,153 @@ html {
   margin: 1.25rem 0;
 }
 
+/* Entry images stay small; click to see them full-screen (ZoomImage).
+   SVGs with only a viewBox have no natural size and would stretch to the
+   column, so they get a fixed thumbnail width. Explicit sizes (![[x|400]]) win. */
+.chronicle-prose:not(.chronicle-note) .blog-figure {
+  width: fit-content;
+  max-width: 100%;
+}
+.chronicle-prose:not(.chronicle-note) img:not([width]) {
+  width: auto;
+  max-width: min(100%, 26rem);
+  max-height: 18rem;
+}
+.chronicle-prose:not(.chronicle-note) img[src$=".svg"]:not([width]) {
+  width: 26rem;
+}
+
+.zoom-image {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  vertical-align: top;
+  cursor: zoom-in;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.zoom-image:hover,
+.zoom-image:focus-visible {
+  transform: translate(-2px, -2px);
+  box-shadow: 4px 4px 0 0 rgb(var(--accent));
+}
+.zoom-image:focus-visible {
+  outline: 2px solid rgb(var(--accent));
+  outline-offset: 3px;
+}
+.zoom-image-hint {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  background: rgb(var(--bg));
+  color: rgb(var(--fg));
+  border: 1px solid rgb(var(--border));
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.zoom-image:hover .zoom-image-hint,
+.zoom-image:focus-visible .zoom-image-hint {
+  opacity: 1;
+}
+@media (hover: none) {
+  .zoom-image-hint {
+    opacity: 0.9;
+  }
+}
+
+.zoom-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  max-width: 100vw;
+  max-height: 100vh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  display: grid;
+  place-items: center;
+  cursor: zoom-out;
+}
+.zoom-dialog:not([open]) {
+  display: none;
+}
+.zoom-dialog[open] {
+  animation: zoom-dialog-in 0.16s ease-out;
+}
+.zoom-dialog::backdrop {
+  background: rgb(14 13 13 / 0.86);
+}
+@keyframes zoom-dialog-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+.zoom-dialog-figure {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.85rem;
+}
+.zoom-dialog-figure img {
+  display: block;
+  max-width: none;
+  border: 1px solid rgb(var(--border));
+  background: #fff;
+  box-shadow: 6px 6px 0 0 rgb(var(--accent));
+  cursor: default;
+}
+.dark .zoom-dialog-figure img {
+  background: rgb(var(--surface));
+}
+.zoom-dialog-figure figcaption {
+  max-width: 60ch;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  text-align: center;
+  color: rgb(245 240 236 / 0.85);
+}
+.zoom-dialog-close {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  background: rgb(var(--bg));
+  color: rgb(var(--fg));
+  border: 1px solid rgb(var(--border));
+  cursor: pointer;
+}
+.zoom-dialog-close:hover {
+  box-shadow: 3px 3px 0 0 rgb(var(--accent));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zoom-image,
+  .zoom-image-hint {
+    transition: none;
+  }
+  .zoom-image:hover,
+  .zoom-image:focus-visible {
+    transform: none;
+  }
+  .zoom-dialog[open] {
+    animation: none;
+  }
+}
+
 /* ==Highlights== */
 .blog-prose mark {
   background: rgb(var(--accent) / 0.22);

@@ -13,13 +13,14 @@ import { makeMarkdownComponents } from "../markdown";
  *
  * `slugs` adds heading ids — on for full write-ups, off for entry lists where
  * several entries on one page could repeat a heading like "Summary".
+ * `zoom` lets readers click an image to see it full-screen (off for RSS).
  */
-const ChronicleMarkdown = ({ source, dir, slugs = false, className = "" }) => (
+const ChronicleMarkdown = ({ source, dir, slugs = false, zoom = true, className = "" }) => (
   <div className={`blog-prose chronicle-prose ${className}`}>
     <ReactMarkdown
       remarkPlugins={[remarkGfm, remarkCallouts]}
       rehypePlugins={slugs ? [rehypeRaw, rehypeSlug, rehypeHighlight] : [rehypeRaw, rehypeHighlight]}
-      components={makeMarkdownComponents(makeChronicleResolvers(dir))}
+      components={makeMarkdownComponents({ ...makeChronicleResolvers(dir), zoom })}
     >
       {source}
     </ReactMarkdown>

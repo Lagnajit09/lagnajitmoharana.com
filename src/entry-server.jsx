@@ -34,6 +34,6 @@ export function getChronicleFeed(limit = 50) {
       url: e.url,
       tags: e.tags,
       excerpt: e.excerpt,
-      html: renderToStaticMarkup(<ChronicleMarkdown source={e.body} dir={e.dir} />),
+      html: renderToStaticMarkup(<ChronicleMarkdown source={e.body} dir={e.dir} zoom={false} />),
     }))
 }

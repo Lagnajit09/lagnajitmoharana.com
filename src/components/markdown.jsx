@@ -1,15 +1,29 @@
+import { createContext, useContext } from "react";
+import ZoomImage from "./ZoomImage";
+
 /**
  * Shared react-markdown element overrides for blog posts and the Chronicle.
  * `resolveSrc` / `resolveHref` map markdown-relative paths to built asset URLs.
+ * `zoom` makes images open a full-screen view on click (off for RSS / blog).
  */
 const identity = (s) => s;
 
-export function makeMarkdownComponents({ resolveSrc = identity, resolveHref = identity } = {}) {
+// Images inside a link stay plain: a button can't live inside an <a>.
+const InLink = createContext(false);
+
+// eslint-disable-next-line no-unused-vars
+function MarkdownImage({ node, src, alt, title, resolveSrc, zoom, ...props }) {
+  const inLink = useContext(InLink);
+  const url = resolveSrc(src);
+  if (zoom && !inLink) return <ZoomImage src={url} alt={alt || ""} title={title} {...props} />;
+  return <img src={url} alt={alt || ""} title={title} loading="lazy" {...props} />;
+}
+
+export function makeMarkdownComponents({ resolveSrc = identity, resolveHref = identity, zoom = false } = {}) {
   return {
     // Plain styled image (inline-safe); relative srcs resolve to bundled assets.
-    // eslint-disable-next-line no-unused-vars
-    img({ node, src, alt, title, ...props }) {
-      return <img src={resolveSrc(src)} alt={alt || ""} title={title} loading="lazy" {...props} />;
+    img(props) {
+      return <MarkdownImage {...props} resolveSrc={resolveSrc} zoom={zoom} />;
     },
     // Turn an image-only paragraph into a captioned <figure> (valid block markup).
     p({ node, children, ...props }) {
@@ -33,7 +47,7 @@ export function makeMarkdownComponents({ resolveSrc = identity, resolveHref = id
       const newTab = url && (/^https?:\/\//.test(url) || /\.pdf($|[?#])/i.test(url));
       return (
         <a href={url} {...(newTab ? { target: "_blank", rel: "noreferrer" } : {})} {...props}>
-          {children}
+          <InLink.Provider value={true}>{children}</InLink.Provider>
         </a>
       );
     },
