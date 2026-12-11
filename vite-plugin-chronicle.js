@@ -15,6 +15,7 @@
  * or dot-folders (.obsidian, .trash, …), and links/junctions are never followed,
  * so the build can't pick up anything outside the Chronicle folder.
  */
+import fs from "node:fs";
 import path from "node:path";
 import { scanChronicle } from "./scripts/chronicle/lib/vault.mjs";
 
@@ -23,6 +24,25 @@ const RESOLVED_ID = `\0${VIRTUAL_ID}`;
 const MD_RE = /\.md$/i;
 
 const scan = (root) => scanChronicle(root).files;
+
+/**
+ * `chronicle pull` leaves .chronicle-release.json in the folder it fills. Its
+ * release ID is built into the site (dist/chronicle/release.json), so CI and
+ * `chronicle deploy` can tell which release is live. A vault has no marker → null.
+ */
+function readReleaseMarker(root) {
+  try {
+    const data = JSON.parse(fs.readFileSync(path.join(root, ".chronicle-release.json"), "utf8"));
+    if (!/^release-\d{5}$/.test(data.release)) return null;
+    return {
+      release: data.release,
+      content_hash: typeof data.content_hash === "string" ? data.content_hash : null,
+      created_at: typeof data.created_at === "string" ? data.created_at : null,
+    };
+  } catch {
+    return null;
+  }
+}
 
 export default function chronicle({ dir }) {
   const root = dir.split(path.sep).join("/");
@@ -54,6 +74,7 @@ export default function chronicle({ dir }) {
         ...imports,
         `export const markdown = {\n${md.join("\n")}\n};`,
         `export const files = {\n${files.join("\n")}\n};`,
+        `export const release = ${JSON.stringify(readReleaseMarker(root))};`,
         "",
       ].join("\n");
     },

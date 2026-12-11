@@ -12,6 +12,10 @@
       {
         "source": "**/*.xsl",
         "headers": [{ "key": "Content-Type", "value": "application/xml; charset=utf-8" }]
+      },
+      {
+        "source": "/chronicle/release.json",
+        "headers": [{ "key": "Cache-Control", "value": "no-cache, no-store, max-age=0" }]
       }
     ],
     "rewrites": [

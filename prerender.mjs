@@ -13,6 +13,7 @@
  *   dist/blogs/index.html      ← /blogs HTML
  *   dist/<slug>/index.html     ← each blog post
  *   dist/chronicle/…           ← Chronicle index, month pages, write-ups, rss.xml
+ *   dist/chronicle/release.json ← which Chronicle release this build contains
  */
 
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync, copyFileSync } from 'fs'
@@ -107,9 +108,8 @@ async function prerender() {
   const template = readFileSync(resolve(__dirname, 'dist/index.html'), 'utf-8')
 
   // The SSR build outputs to dist/server/ to avoid clearing dist/index.html
-  const { render, getChronicleRoutes, getChronicleFeed, getChronicleWarnings } = await import(
-    './dist/server/entry-server.js'
-  )
+  const { render, getChronicleRoutes, getChronicleFeed, getChronicleWarnings, getChronicleRelease, getChronicleStats } =
+    await import('./dist/server/entry-server.js')
 
   // Chronicle routes come from the SSR bundle, which already holds the parsed
   // content (wherever CHRONICLE_DIR pointed at build time).
@@ -164,8 +164,36 @@ async function prerender() {
 
   const feed = getChronicleFeed()
   writeChronicleFeed(feed)
+  writeChronicleRelease(getChronicleRelease(), getChronicleStats())
   writeSitemap(routes, chronicleRoutes, feed.length > 0)
   console.log('\nPrerender complete.')
+}
+
+/**
+ * dist/chronicle/release.json — which Chronicle release this build contains.
+ * Written on every build (release: null when there is none), so the live site
+ * always says what it serves. CI reads it on code pushes to keep the same
+ * release, and `chronicle deploy` reads it to confirm a deploy went live.
+ * firebase.json serves it with Cache-Control: no-cache.
+ */
+function writeChronicleRelease(release, stats) {
+  mkdirSync(resolve(__dirname, 'dist/chronicle'), { recursive: true })
+  const info = {
+    schema: 1,
+    release: release?.release ?? null,
+    // Entries built without a published release (a local vault build) — CI
+    // refuses to treat such a site as "nothing deployed".
+    source: release ? 'release' : stats.entries > 0 ? 'local' : 'none',
+    content_hash: release?.content_hash ?? null,
+    release_created_at: release?.created_at ?? null,
+    entries: stats.entries,
+    last_entry: stats.last,
+    commit: process.env.GITHUB_SHA || null,
+    run_id: process.env.GITHUB_RUN_ID || null,
+    built_at: new Date().toISOString(),
+  }
+  writeFileSync(resolve(__dirname, 'dist/chronicle/release.json'), `${JSON.stringify(info, null, 2)}\n`)
+  console.log(`  Release     → ./dist/chronicle/release.json (${info.release ?? `no release, ${info.source}`})`)
 }
 
 /**

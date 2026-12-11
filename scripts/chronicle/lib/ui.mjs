@@ -1,4 +1,5 @@
 /** ui.mjs — terminal output helpers for the Chronicle CLI. */
+import fs from "node:fs";
 import readline from "node:readline";
 
 /** An expected failure: printed without a stack trace. `exitCode` 2 = usage error. */
@@ -21,6 +22,16 @@ export const c = {
 };
 
 export const log = (...args) => console.log(...args);
+
+/** In GitHub Actions: set a step output (`steps.<id>.outputs.<key>`). */
+export function ghOutput(key, value) {
+  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `${key}=${String(value).replace(/[\r\n]/g, " ")}\n`);
+}
+
+/** In GitHub Actions: add markdown to the run's summary page. */
+export function ghSummary(markdown) {
+  if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${markdown}\n`);
+}
 
 export function fmtBytes(n) {
   if (n < 1024) return `${n} B`;

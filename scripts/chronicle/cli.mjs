@@ -39,7 +39,8 @@ ${c.bold("Commands")}
       -n, --dry-run          show what would change, write nothing
       -m, --message "…"      note stored with the release
       -y, --yes              confirm removed files without asking
-  pull [latest|<id>]     Download a release into a build folder
+  pull [latest|live|<id>] Download a release into a build folder
+                         (live = the release on the site; none live → empty)
       -o, --out <dir>        default: src/content/chronicle
   releases [<id>]        List releases, or show one with its changes
       -l, --limit N | -a, --all | --files

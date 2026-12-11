@@ -16,7 +16,7 @@
  * Everything is resolved at build time, so the browser bundle, the SSR bundle
  * and the prerender all see the same data.
  */
-import { markdown as RAW, files as FILE_URLS } from "virtual:chronicle-content";
+import { markdown as RAW, files as FILE_URLS, release as RELEASE } from "virtual:chronicle-content";
 import {
   MONTH_FILE_RE,
   IMAGE_EXT_RE,
@@ -298,6 +298,8 @@ export const getChronicleStats = () => stats;
 /** `{ 'YYYY-MM-DD': { count, titles, url } }` */
 export const getChronicleActivity = () => activity;
 export const hasChronicle = () => entries.length > 0;
+/** The published release this build was made from (`chronicle pull`), or null. */
+export const getChronicleRelease = () => RELEASE ?? null;
 export const getChronicleWarnings = () => warnings;
 
 /** Every Chronicle page, with a last-modified date, for prerender + sitemap. */

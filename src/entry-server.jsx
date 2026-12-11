@@ -6,6 +6,8 @@ import {
   getChronicleRoutes,
   getChronicleEntries,
   getChronicleWarnings,
+  getChronicleRelease,
+  getChronicleStats,
 } from './lib/chronicle'
 import ChronicleMarkdown from './components/chronicle/ChronicleMarkdown.jsx'
 
@@ -22,7 +24,7 @@ export function render(url) {
   return { html, helmet }
 }
 
-export { getChronicleRoutes, getChronicleWarnings }
+export { getChronicleRoutes, getChronicleWarnings, getChronicleRelease, getChronicleStats }
 
 /** Latest Chronicle entries with their bodies rendered to HTML, for rss.xml. */
 export function getChronicleFeed(limit = 50) {

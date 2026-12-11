@@ -160,7 +160,31 @@ Bucket layout: `objects/sha256-<hash>.<ext>` (each file stored once), `releases/
 `store verify --read-only`. Without `.env.chronicle`, the CLI uses the local store
 (`.chronicle-store/`); `CHRONICLE_STORE=local` in the shell also forces it.
 
+## Deploying (GitHub Actions)
+
+`.github/workflows/firebase-hosting-merge.yml` builds and deploys the site. Which Chronicle
+release it builds with:
+
+| Trigger | Release |
+| --- | --- |
+| `repository_dispatch` `chronicle-deploy` (`chronicle deploy`, Phase 6) | the `release_id` sent |
+| "Run workflow" button with `release_id` (`4`, `release-00004`, `latest`) | that release |
+| push to `master`, or the button with no `release_id` | the release already live (`/chronicle/release.json`) |
+| …and nothing deployed yet | none — the site builds without Chronicle content |
+| …and the live release can't be read (network, 5xx, bad JSON) | **the run fails** — never guesses |
+
+Every build writes `dist/chronicle/release.json` (`release`, `entries`, `commit`, `built_at`),
+served with `Cache-Control: no-cache`, and the workflow checks it names the release it pulled.
+Runs share the `production-deploy` concurrency group: one at a time, a running deploy is never
+cancelled, and a newer waiting run replaces an older waiting one.
+
+R2 access: the `production` environment (master only) holds `CHRONICLE_R2_ACCESS_KEY_ID` and
+`CHRONICLE_R2_SECRET_ACCESS_KEY` (read-only token) as secrets, and `CHRONICLE_R2_ACCOUNT_ID` and
+`CHRONICLE_R2_BUCKET` as variables (secrets also work). PR previews have no access and build
+without Chronicle content.
+
 ## Publishing
 
-`publish` stores releases; going live (`deploy`) arrives in Phase 6. Until then, the live
+`publish` stores releases; `deploy` (Phase 6) will trigger the workflow above. Until then, use
+**Actions → Deploy to Firebase Hosting on merge → Run workflow** with a `release_id`. Until then, the live
 site has no Chronicle content (CI builds with an empty content folder).

@@ -1,8 +1,16 @@
 /**
- * chronicle pull [latest | <release-id>] [--out <dir>]
+ * chronicle pull [latest | live | <release-id>] [--out <dir>]
  *
  * Download a release into a build folder (default src/content/chronicle, the
  * site's default content folder). Every object's SHA-256 is verified.
+ *
+ * `live` is what CI uses on a code push: the release named by the live site's
+ * /chronicle/release.json, so code changes never change the Chronicle. If
+ * nothing has been deployed yet, the output is left empty and the site builds
+ * without Chronicle content. If the live release can't be determined, it fails.
+ *
+ * In GitHub Actions it sets the step output `release` (an ID, or "none") and
+ * writes a line to the run summary.
  *
  * It only ever writes to the output folder, never into the vault:
  *   • the output must be a folder inside the repo, and may not overlap
@@ -18,7 +26,8 @@ import { createStore } from "../lib/store.mjs";
 import { REPO_ROOT, DEFAULT_PULL_DIR } from "../lib/config.mjs";
 import { isInside } from "../lib/vault.mjs";
 import { resolveRelease, objectKey, objectHash, sha256 } from "../lib/releases.mjs";
-import { CliError, c, log, fmtBytes, plural, fmtTime } from "../lib/ui.mjs";
+import { readLiveRelease } from "../lib/live.mjs";
+import { CliError, c, log, fmtBytes, plural, fmtTime, ghOutput, ghSummary } from "../lib/ui.mjs";
 
 export const MARKER = ".chronicle-release.json";
 const PARALLEL = 8;
@@ -51,8 +60,26 @@ function checkOutput(out, config) {
 export async function run({ config, positionals, values }) {
   const out = path.resolve(values.out ?? DEFAULT_PULL_DIR);
   checkOutput(out, config);
+  const shown = path.relative(process.cwd(), out) || out;
+  let ref = (positionals[0] ?? "latest").trim();
+
+  if (ref === "live") {
+    const live = await readLiveRelease(config.siteUrl);
+    if (live.state === "none") {
+      // Nothing deployed yet: build without Chronicle content.
+      fs.rmSync(out, { recursive: true, force: true }); // only ever a previous pull (checked above)
+      log(`${c.yellow("!")} No Chronicle release is live yet (${live.reason}).`);
+      log(c.dim(`  ${shown} is left empty — the site builds without Chronicle content. Deploy a release to publish it.`));
+      ghOutput("release", "none");
+      ghSummary("**Chronicle:** no release live yet — built without Chronicle content.");
+      return 0;
+    }
+    log(c.dim(`Live release on ${config.siteUrl}: ${live.release}`));
+    ref = live.release;
+  }
+
   const store = createStore(config.store);
-  const release = await resolveRelease(store, positionals[0] ?? "latest");
+  const release = await resolveRelease(store, ref);
 
   const tmp = `${out}.pull-${crypto.randomBytes(4).toString("hex")}`;
   fs.mkdirSync(tmp, { recursive: true });
@@ -104,10 +131,14 @@ export async function run({ config, positionals, values }) {
     throw err;
   }
 
-  const shown = path.relative(process.cwd(), out) || out;
+  const count = Object.keys(release.files).length;
   log(
     `${c.green("✓")} Pulled ${c.bold(release.id)} ${c.dim(`(${fmtTime(release.created_at)})`)} into ${shown} — ` +
-      `${plural(Object.keys(release.files).length, "file")}, ${fmtBytes(bytes)}, all checksums verified.`
+      `${plural(count, "file")}, ${fmtBytes(bytes)}, all checksums verified.`
+  );
+  ghOutput("release", release.id);
+  ghSummary(
+    `**Chronicle:** \`${release.id}\`${release.message ? ` — ${release.message}` : ""} · ${plural(count, "file")}, ${fmtBytes(bytes)} · checksums verified.`
   );
   return 0;
 }

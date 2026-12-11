@@ -14,6 +14,7 @@
  *   CHRONICLE_R2_ACCESS_KEY_ID       R2 API token → Access Key ID
  *   CHRONICLE_R2_SECRET_ACCESS_KEY   R2 API token → Secret Access Key
  *   CHRONICLE_R2_ENDPOINT            optional, e.g. an EU-jurisdiction endpoint
+ *   CHRONICLE_SITE_URL               the live site (default https://lagnajitmoharana.web.app)
  *
  * The CLI writes to exactly three kinds of place: month files inside
  * CHRONICLE_DIR (`til`), folders inside the repo (the local store, `pull`),
@@ -30,6 +31,7 @@ import { CliError } from "./ui.mjs";
 export const REPO_ROOT = path.resolve(fileURLToPath(new URL("../../..", import.meta.url)));
 export const DEFAULT_PULL_DIR = path.join(REPO_ROOT, "src", "content", "chronicle");
 export const SECRETS_FILE = path.join(REPO_ROOT, ".env.chronicle");
+export const DEFAULT_SITE_URL = "https://lagnajitmoharana.web.app";
 
 const R2_VARS = {
   accountId: "CHRONICLE_R2_ACCOUNT_ID",
@@ -95,5 +97,10 @@ export function loadConfig({ mode = "production" } = {}) {
     throw new CliError(`Unknown CHRONICLE_STORE "${kind}" — use "local" or "r2".`);
   }
 
-  return { mode, chronicleDir, store };
+  const siteUrl = (env.CHRONICLE_SITE_URL || DEFAULT_SITE_URL).trim().replace(/\/+$/, "");
+  if (!/^https:\/\/[a-z0-9.-]+$/i.test(siteUrl) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(siteUrl)) {
+    throw new CliError(`CHRONICLE_SITE_URL must be an https:// origin, got "${siteUrl}".`);
+  }
+
+  return { mode, chronicleDir, store, siteUrl };
 }
