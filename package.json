@@ -5,12 +5,16 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:sample": "vite --mode sample",
     "build": "vite build && vite build --ssr src/entry-server.jsx --outDir dist/server && node prerender.mjs",
+    "build:sample": "vite build --mode sample && vite build --ssr src/entry-server.jsx --outDir dist/server --mode sample && node prerender.mjs",
     "build:client": "vite build",
     "build:ssr": "vite build --ssr src/entry-server.jsx --outDir dist/server",
     "prerender": "node prerender.mjs",
     "lint": "eslint . --ext js,jsx --report-unused-disable-directives --max-warnings 0",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "chronicle": "node scripts/chronicle/cli.mjs",
+    "til": "node scripts/chronicle/cli.mjs til"
   },
   "dependencies": {
     "@emotion/react": "^11.11.4",
@@ -21,7 +25,7 @@
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-helmet-async": "^3.0.0",
-    "react-icons": "^5.2.1",
+    "react-icons": "^5.7.0",
     "react-markdown": "^10.1.0",
     "react-router-dom": "^6.24.1",
     "rehype-highlight": "^7.0.2",
@@ -34,12 +38,14 @@
     "@types/react-dom": "^18.3.0",
     "@vitejs/plugin-react": "^4.3.1",
     "autoprefixer": "^10.4.19",
+    "aws4fetch": "1.0.20",
     "eslint": "^8.57.0",
     "eslint-plugin-react": "^7.34.2",
     "eslint-plugin-react-hooks": "^4.6.2",
     "eslint-plugin-react-refresh": "^0.4.7",
     "postcss": "^8.4.39",
     "tailwindcss": "^3.4.4",
-    "vite": "^5.3.3"
+    "vite": "^5.3.3",
+    "xslt-polyfill": "1.0.37"
   }
 }

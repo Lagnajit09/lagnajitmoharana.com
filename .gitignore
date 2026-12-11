@@ -17,6 +17,14 @@ firebaseConfig.js
 # Environment variables
 .env
 .env.local
+.env.chronicle
+
+# Chronicle content is pulled from R2 at build time, never committed
+src/content/chronicle/
+src/content/chronicle.pull-*/
+
+# Chronicle local store (stand-in for the R2 bucket)
+.chronicle-store/
 
 # Cloudflare Worker local secrets
 contact-worker/.dev.vars

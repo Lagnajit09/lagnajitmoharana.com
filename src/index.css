@@ -478,3 +478,292 @@ html {
 .dark .blog-prose img {
   background: rgb(var(--surface));
 }
+
+/* ══════════════════════════════════════════════════════════════════════
+   Chronicle — short entries use a tighter rhythm than long-form posts;
+   write-ups (.chronicle-note) keep the full article scale.
+   ══════════════════════════════════════════════════════════════════════ */
+.chronicle-prose:not(.chronicle-note) {
+  font-size: 1rem;
+  line-height: 1.75;
+}
+.chronicle-prose:not(.chronicle-note) > :last-child {
+  margin-bottom: 0;
+}
+.chronicle-prose:not(.chronicle-note) p,
+.chronicle-prose:not(.chronicle-note) ul,
+.chronicle-prose:not(.chronicle-note) ol {
+  margin: 0.9rem 0;
+}
+.chronicle-prose:not(.chronicle-note) h2 {
+  font-size: 1.3rem;
+  margin: 1.75rem 0 0.75rem;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.chronicle-prose:not(.chronicle-note) h3 {
+  font-size: 1.12rem;
+  margin: 1.5rem 0 0.6rem;
+}
+.chronicle-prose:not(.chronicle-note) pre,
+.chronicle-prose:not(.chronicle-note) .blog-figure,
+.chronicle-prose:not(.chronicle-note) .blog-table-wrap {
+  margin: 1.25rem 0;
+}
+.chronicle-prose:not(.chronicle-note) blockquote {
+  font-size: 1.08rem;
+  margin: 1.25rem 0;
+}
+
+/* Entry images stay small; click to see them full-screen (ZoomImage).
+   SVGs with only a viewBox have no natural size and would stretch to the
+   column, so they get a fixed thumbnail width. Explicit sizes (![[x|400]]) win. */
+.chronicle-prose:not(.chronicle-note) .blog-figure {
+  width: fit-content;
+  max-width: 100%;
+}
+.chronicle-prose:not(.chronicle-note) img:not([width]) {
+  width: auto;
+  max-width: min(100%, 26rem);
+  max-height: 18rem;
+}
+.chronicle-prose:not(.chronicle-note) img[src$=".svg"]:not([width]) {
+  width: 26rem;
+}
+
+.zoom-image {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  vertical-align: top;
+  cursor: zoom-in;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.zoom-image:hover,
+.zoom-image:focus-visible {
+  transform: translate(-2px, -2px);
+  box-shadow: 4px 4px 0 0 rgb(var(--accent));
+}
+.zoom-image:focus-visible {
+  outline: 2px solid rgb(var(--accent));
+  outline-offset: 3px;
+}
+.zoom-image-hint {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  background: rgb(var(--bg));
+  color: rgb(var(--fg));
+  border: 1px solid rgb(var(--border));
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.zoom-image:hover .zoom-image-hint,
+.zoom-image:focus-visible .zoom-image-hint {
+  opacity: 1;
+}
+@media (hover: none) {
+  .zoom-image-hint {
+    opacity: 0.9;
+  }
+}
+
+.zoom-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  max-width: 100vw;
+  max-height: 100vh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  display: grid;
+  place-items: center;
+  cursor: zoom-out;
+}
+.zoom-dialog:not([open]) {
+  display: none;
+}
+.zoom-dialog[open] {
+  animation: zoom-dialog-in 0.16s ease-out;
+}
+.zoom-dialog::backdrop {
+  background: rgb(14 13 13 / 0.86);
+}
+@keyframes zoom-dialog-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+.zoom-dialog-figure {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.85rem;
+}
+.zoom-dialog-figure img {
+  display: block;
+  max-width: none;
+  border: 1px solid rgb(var(--border));
+  background: #fff;
+  box-shadow: 6px 6px 0 0 rgb(var(--accent));
+  cursor: default;
+}
+.dark .zoom-dialog-figure img {
+  background: rgb(var(--surface));
+}
+.zoom-dialog-figure figcaption {
+  max-width: 60ch;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  text-align: center;
+  color: rgb(245 240 236 / 0.85);
+}
+.zoom-dialog-close {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  background: rgb(var(--bg));
+  color: rgb(var(--fg));
+  border: 1px solid rgb(var(--border));
+  cursor: pointer;
+}
+.zoom-dialog-close:hover {
+  box-shadow: 3px 3px 0 0 rgb(var(--accent));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zoom-image,
+  .zoom-image-hint {
+    transition: none;
+  }
+  .zoom-image:hover,
+  .zoom-image:focus-visible {
+    transform: none;
+  }
+  .zoom-dialog[open] {
+    animation: none;
+  }
+}
+
+/* ==Highlights== */
+.blog-prose mark {
+  background: rgb(var(--accent) / 0.22);
+  color: rgb(var(--fg));
+  padding: 0 0.15em;
+}
+
+/* Obsidian callouts: > [!tip] Title */
+.blog-prose .callout {
+  --callout: var(--accent-deep);
+  margin: 1.5rem 0;
+  padding: 0.85rem 1.1rem;
+  border: 1px solid rgb(var(--border-soft));
+  border-left: 3px solid rgb(var(--callout));
+  background: rgb(var(--callout) / 0.06);
+}
+.blog-prose .callout .callout-title {
+  margin: 0 0 0.3rem;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgb(var(--callout));
+}
+.blog-prose .callout p {
+  margin: 0.45rem 0;
+}
+.blog-prose .callout > :last-child {
+  margin-bottom: 0;
+}
+.blog-prose .callout-tip,
+.blog-prose .callout-hint,
+.blog-prose .callout-important,
+.blog-prose .callout-success,
+.blog-prose .callout-check,
+.blog-prose .callout-done {
+  --callout: 41 122 75;
+}
+.blog-prose .callout-note,
+.blog-prose .callout-info,
+.blog-prose .callout-abstract,
+.blog-prose .callout-summary,
+.blog-prose .callout-tldr,
+.blog-prose .callout-todo {
+  --callout: 27 95 176;
+}
+.blog-prose .callout-warning,
+.blog-prose .callout-caution,
+.blog-prose .callout-attention,
+.blog-prose .callout-question,
+.blog-prose .callout-help,
+.blog-prose .callout-faq {
+  --callout: 154 91 0;
+}
+.blog-prose .callout-danger,
+.blog-prose .callout-error,
+.blog-prose .callout-bug,
+.blog-prose .callout-failure,
+.blog-prose .callout-fail,
+.blog-prose .callout-missing {
+  --callout: 179 38 30;
+}
+.blog-prose .callout-example,
+.blog-prose .callout-quote,
+.blog-prose .callout-cite {
+  --callout: 122 63 176;
+}
+.dark .blog-prose .callout-tip,
+.dark .blog-prose .callout-hint,
+.dark .blog-prose .callout-important,
+.dark .blog-prose .callout-success,
+.dark .blog-prose .callout-check,
+.dark .blog-prose .callout-done {
+  --callout: 143 214 148;
+}
+.dark .blog-prose .callout-note,
+.dark .blog-prose .callout-info,
+.dark .blog-prose .callout-abstract,
+.dark .blog-prose .callout-summary,
+.dark .blog-prose .callout-tldr,
+.dark .blog-prose .callout-todo {
+  --callout: 127 176 230;
+}
+.dark .blog-prose .callout-warning,
+.dark .blog-prose .callout-caution,
+.dark .blog-prose .callout-attention,
+.dark .blog-prose .callout-question,
+.dark .blog-prose .callout-help,
+.dark .blog-prose .callout-faq {
+  --callout: 226 176 106;
+}
+.dark .blog-prose .callout-danger,
+.dark .blog-prose .callout-error,
+.dark .blog-prose .callout-bug,
+.dark .blog-prose .callout-failure,
+.dark .blog-prose .callout-fail,
+.dark .blog-prose .callout-missing {
+  --callout: 255 138 128;
+}
+.dark .blog-prose .callout-example,
+.dark .blog-prose .callout-quote,
+.dark .blog-prose .callout-cite {
+  --callout: 203 176 240;
+}

@@ -48,6 +48,8 @@ const homeSchema = JSON.stringify({
         "https://github.com/Lagnajit09",
         "https://www.linkedin.com/in/lagnajitmoharana2004/",
         "https://x.com/m_lagnajit09",
+        "https://www.kaggle.com/lagnajitmoharana",
+        "https://huggingface.co/m-lagnajit",
         "https://www.instagram.com/sketchify99/",
       ],
       "knowsAbout": [

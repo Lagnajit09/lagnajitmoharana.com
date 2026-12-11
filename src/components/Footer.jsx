@@ -1,5 +1,6 @@
-import { FaGithub, FaLinkedin, FaInstagram } from "react-icons/fa";
+import { FaGithub, FaLinkedin, FaInstagram, FaKaggle } from "react-icons/fa";
 import { FaXTwitter } from "react-icons/fa6";
+import { SiHuggingface } from "react-icons/si";
 
 const socials = [
   { icon: FaGithub, href: "https://github.com/Lagnajit09", label: "GitHub" },
@@ -9,6 +10,16 @@ const socials = [
     label: "LinkedIn",
   },
   { icon: FaXTwitter, href: "https://x.com/m_lagnajit09", label: "X" },
+  {
+    icon: FaKaggle,
+    href: "https://www.kaggle.com/lagnajitmoharana",
+    label: "Kaggle",
+  },
+  {
+    icon: SiHuggingface,
+    href: "https://huggingface.co/m-lagnajit",
+    label: "Hugging Face",
+  },
   {
     icon: FaInstagram,
     href: "https://www.instagram.com/sketchify99/",
