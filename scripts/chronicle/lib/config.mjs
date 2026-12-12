@@ -15,6 +15,8 @@
  *   CHRONICLE_R2_SECRET_ACCESS_KEY   R2 API token → Secret Access Key
  *   CHRONICLE_R2_ENDPOINT            optional, e.g. an EU-jurisdiction endpoint
  *   CHRONICLE_SITE_URL               the live site (default https://lagnajitmoharana.web.app)
+ *   CHRONICLE_GITHUB_TOKEN           fine-grained token for deploy/rollback (Contents: write, Actions: read)
+ *   CHRONICLE_GITHUB_REPO            owner/name (default Lagnajit09/lagnajitmoharana.com)
  *
  * The CLI writes to exactly three kinds of place: month files inside
  * CHRONICLE_DIR (`til`), folders inside the repo (the local store, `pull`),
@@ -32,6 +34,9 @@ export const REPO_ROOT = path.resolve(fileURLToPath(new URL("../../..", import.m
 export const DEFAULT_PULL_DIR = path.join(REPO_ROOT, "src", "content", "chronicle");
 export const SECRETS_FILE = path.join(REPO_ROOT, ".env.chronicle");
 export const DEFAULT_SITE_URL = "https://lagnajitmoharana.web.app";
+export const DEFAULT_GITHUB_REPO = "Lagnajit09/lagnajitmoharana.com";
+/** The workflow that deploys the site (see .github/workflows). */
+export const DEPLOY_WORKFLOW = "firebase-hosting-merge.yml";
 
 const R2_VARS = {
   accountId: "CHRONICLE_R2_ACCOUNT_ID",
@@ -102,5 +107,14 @@ export function loadConfig({ mode = "production" } = {}) {
     throw new CliError(`CHRONICLE_SITE_URL must be an https:// origin, got "${siteUrl}".`);
   }
 
-  return { mode, chronicleDir, store, siteUrl };
+  const repo = (env.CHRONICLE_GITHUB_REPO || DEFAULT_GITHUB_REPO).trim();
+  if (!/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(repo)) throw new CliError(`CHRONICLE_GITHUB_REPO must look like owner/name, got "${repo}".`);
+  // CHRONICLE_GITHUB_API only exists so tests can point at a local mock.
+  const api = (env.CHRONICLE_GITHUB_API || "https://api.github.com").trim().replace(/\/+$/, "");
+  if (api !== "https://api.github.com" && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(api)) {
+    throw new CliError("CHRONICLE_GITHUB_API may only be https://api.github.com (or a localhost test server).");
+  }
+  const github = { token: (env.CHRONICLE_GITHUB_TOKEN || "").trim() || null, repo, api, workflow: DEPLOY_WORKFLOW };
+
+  return { mode, chronicleDir, store, siteUrl, github };
 }
