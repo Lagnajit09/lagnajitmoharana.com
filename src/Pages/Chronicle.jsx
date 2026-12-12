@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
-import { FiArrowLeft, FiArrowRight, FiRss, FiX } from "react-icons/fi";
+import { FiArrowLeft, FiRss, FiX } from "react-icons/fi";
 import {
   getChronicleMonths,
   getChronicleEntries,
@@ -12,9 +12,13 @@ import {
 } from "../lib/chronicle";
 import Heatmap from "../components/chronicle/Heatmap";
 import ChronicleEntry from "../components/chronicle/ChronicleEntry";
+import ArchiveTree from "../components/chronicle/ArchiveTree";
 
 const BASE = "https://lagnajitmoharana.web.app";
-const RECENT_MONTHS = 3;
+// The page opens with the entries from the latest RECENT_DAYS days that have
+// entries (not calendar days, so a quiet week never leaves it empty).
+// Everything older is in the year → month → day archive below.
+const RECENT_DAYS = 7;
 const TOP_TAGS = 14;
 
 const TITLE = "Chronicle — Lagnajit Moharana";
@@ -51,6 +55,21 @@ const schema = JSON.stringify({
   ],
 });
 
+/** Entries from the newest `days` distinct dates (entries are newest first). */
+function latestDays(list, days) {
+  const dates = new Set();
+  const out = [];
+  for (const e of list) {
+    if (!dates.has(e.date)) {
+      if (dates.size === days) break;
+      dates.add(e.date);
+    }
+    out.push(e);
+  }
+  return out;
+}
+const recentEntries = latestDays(entries, RECENT_DAYS);
+
 function groupByMonth(list) {
   const groups = [];
   for (const e of list) {
@@ -86,10 +105,9 @@ const Chronicle = () => {
   const groups = useMemo(() => {
     if (activeTag)
       return groupByMonth(entries.filter((e) => e.tags.includes(activeTag)));
-    return months
-      .slice(0, RECENT_MONTHS)
-      .map((m) => ({ key: m.key, month: m, entries: m.entries }));
+    return groupByMonth(recentEntries);
   }, [activeTag]);
+  const olderCount = entries.length - recentEntries.length;
 
   const filteredCount = groups.reduce((n, g) => n + g.entries.length, 0);
   const shownTags = tags.slice(0, TOP_TAGS);
@@ -269,7 +287,9 @@ const Chronicle = () => {
                     </h2>
                     <span className="h-px flex-1 bg-border-soft" />
                     <span className="font-mono text-[0.7rem] uppercase tracking-wider text-subtle whitespace-nowrap tabular-nums">
-                      {list.length} {list.length === 1 ? "entry" : "entries"}
+                      {list.length < month.entries.length
+                        ? `${list.length} of ${month.entries.length} entries`
+                        : `${list.length} ${list.length === 1 ? "entry" : "entries"}`}
                     </span>
                   </div>
                   <div className="flex flex-col gap-14">
@@ -286,34 +306,20 @@ const Chronicle = () => {
                 aria-labelledby="archive"
                 className="border-t border-border-soft pt-10"
               >
-                <h2
-                  id="archive"
-                  className="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-fg mb-6"
-                >
-                  Archive
-                </h2>
-                <ul className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {months.map((m) => (
-                    <li key={m.key}>
-                      <Link
-                        to={m.url}
-                        className="group flex items-center justify-between gap-4 border border-border-soft hover:border-border hover:bg-surface px-4 py-3 transition-colors"
-                      >
-                        <span className="font-display font-bold text-lg text-fg group-hover:text-accent-deep transition-colors">
-                          {m.label}
-                        </span>
-                        <span className="inline-flex items-center gap-2 font-mono text-[0.7rem] uppercase tracking-wider text-subtle tabular-nums">
-                          {m.entries.length}{" "}
-                          {m.entries.length === 1 ? "entry" : "entries"}
-                          <FiArrowRight
-                            size={13}
-                            className="group-hover:translate-x-0.5 transition-transform"
-                          />
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
+                <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 mb-6">
+                  <h2
+                    id="archive"
+                    className="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-fg"
+                  >
+                    Archive
+                  </h2>
+                  {!activeTag && olderCount > 0 ? (
+                    <p className="font-mono text-[0.7rem] uppercase tracking-wider text-subtle tabular-nums">
+                      {olderCount} older {olderCount === 1 ? "entry" : "entries"} · by year, month and day
+                    </p>
+                  ) : null}
+                </div>
+                <ArchiveTree months={months} />
               </section>
             ) : null}
           </>

@@ -21,6 +21,9 @@ const COMMANDS = {
   pull: () => import("./commands/pull.mjs"),
   releases: () => import("./commands/releases.mjs"),
   store: () => import("./commands/store.mjs"),
+  deploy: () => import("./commands/deploy.mjs"),
+  status: () => import("./commands/status.mjs"),
+  rollback: () => import("./commands/rollback.mjs"),
 };
 
 const HELP = `${c.bold("chronicle")} — write, check and publish the Chronicle
@@ -46,6 +49,12 @@ ${c.bold("Commands")}
       -l, --limit N | -a, --all | --files
   store [verify]         Show the store; verify tests the token and create-only writes
       --read-only            expect a read-only token (the CI one)
+  deploy [latest|<id>]   Put a release live: run the workflow, watch it, check the site
+      --no-rollback          don't redeploy the previous release if the checks fail
+  status                 Latest, live, recent deploys, runs in progress
+                         (resumes a deploy you stopped watching with Ctrl-C)
+      --no-watch             just report, don't resume
+  rollback [<id>]        Redeploy the release live before the current one (or <id>)
 
 ${c.bold("Global")}
   --mode <mode>          env files to read, as in Vite (default: production)
@@ -56,6 +65,7 @@ ${c.bold("Settings")}
   CHRONICLE_STORE        local (default) or r2
   CHRONICLE_STORE_DIR    local store folder (default: .chronicle-store)
   CHRONICLE_R2_*         (.env.chronicle) R2 account, bucket and token — see .env.chronicle.example
+  CHRONICLE_GITHUB_TOKEN (.env.chronicle) for deploy/status/rollback
 `;
 
 const GLOBAL = {
@@ -73,8 +83,10 @@ function refuseSwallowedFlags(name, optionDefs) {
   if (!process.env.npm_lifecycle_event) return;
   const flags = [];
   for (const [long, def] of Object.entries(optionDefs)) {
-    for (const opt of [long, def.short].filter(Boolean)) {
-      if (process.env[`npm_config_${opt.replace(/-/g, "_")}`] !== undefined) flags.push(opt.length === 1 ? `-${opt}` : `--${opt}`);
+    // npm reads --no-x as "x = false" and exports npm_config_x, so check both names.
+    const names = [long, def.short, long.startsWith("no-") && long.slice(3)].filter(Boolean);
+    if (names.some((n) => process.env[`npm_config_${n.replace(/-/g, "_")}`] !== undefined)) {
+      flags.push(`--${long}`);
     }
   }
   if (!flags.length) return;

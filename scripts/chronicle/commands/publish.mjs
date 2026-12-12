@@ -9,7 +9,7 @@
  *   6. create releases/release-NNNNN.json (create-only: fails if it exists)
  *   7. point latest.json at it
  *
- * Publishing does not deploy — `chronicle deploy` arrives in Phase 6.
+ * Publishing does not deploy — run `chronicle deploy` for that.
  */
 import { openVault, isInside } from "../lib/vault.mjs";
 import { runCheck } from "../lib/check.mjs";
@@ -152,6 +152,6 @@ export async function run({ config, values }) {
   );
 
   log(`\n${c.green("✓")} Published ${c.bold(id)} — ${plural(release.stats.entries, "entry", "entries")}, ${plural(release.stats.files, "file")}, ${fmtBytes(snap.bytes)}.`);
-  log(c.dim("  Stored only — not live yet. Deploying arrives in Phase 6."));
+  log(c.dim(`  Stored only — not live yet. Put it live with: npm run chronicle -- deploy`));
   return 0;
 }

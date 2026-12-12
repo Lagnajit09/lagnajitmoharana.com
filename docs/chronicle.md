@@ -102,6 +102,8 @@ npm run chronicle -- publish -m "KV caching"       # create a new release
 npm run chronicle -- releases                      # list releases
 npm run chronicle -- releases 4                    # one release and its changes
 npm run chronicle -- pull                          # latest release → src/content/chronicle
+npm run chronicle -- deploy                        # put latest live (see "Going live")
+npm run chronicle -- status                        # what's live, recent deploys
 npm run chronicle -- --help
 ```
 
@@ -120,7 +122,7 @@ npm run chronicle -- --help
 - **publish** runs `check`, hashes every file (SHA-256), and compares with the latest release.
   Nothing changed → nothing happens. Otherwise it uploads only new objects, then creates the
   next `release-NNNNN` and points `latest.json` at it. Removing files asks you to type
-  `delete` (or pass `--yes`). Publishing doesn't deploy — that arrives in Phase 6.
+  `delete` (or pass `--yes`). Publishing doesn't deploy — `deploy` does (see below).
 - **pull** downloads a release and verifies every checksum. It writes only to a folder inside
   the repo that is empty or a previous pull.
 
@@ -167,7 +169,7 @@ release it builds with:
 
 | Trigger | Release |
 | --- | --- |
-| `repository_dispatch` `chronicle-deploy` (`chronicle deploy`, Phase 6) | the `release_id` sent |
+| `repository_dispatch` `chronicle-deploy` (`chronicle deploy`) | the `release_id` sent |
 | "Run workflow" button with `release_id` (`4`, `release-00004`, `latest`) | that release |
 | push to `master`, or the button with no `release_id` | the release already live (`/chronicle/release.json`) |
 | …and nothing deployed yet | none — the site builds without Chronicle content |
@@ -183,8 +185,65 @@ R2 access: the `production` environment (master only) holds `CHRONICLE_R2_ACCESS
 `CHRONICLE_R2_BUCKET` as variables (secrets also work). PR previews have no access and build
 without Chronicle content.
 
-## Publishing
+## Going live: deploy, status, rollback
 
-`publish` stores releases; `deploy` (Phase 6) will trigger the workflow above. Until then, use
-**Actions → Deploy to Firebase Hosting on merge → Run workflow** with a `release_id`. Until then, the live
-site has no Chronicle content (CI builds with an empty content folder).
+`publish` only stores a release. `deploy` puts it on the site:
+
+```
+npm run chronicle -- deploy                 # deploy latest
+npm run chronicle -- deploy 4               # a specific release
+npm.cmd run chronicle -- deploy --no-rollback
+npm run chronicle -- status                 # latest, live, last 5 deploys, runs in progress
+npm run chronicle -- rollback               # back to the release live before the current one
+npm run chronicle -- rollback 2             # or a specific one
+```
+
+**deploy** does the following:
+
+1. If the release is already live, it says so and stops. If a run for it is already queued or
+   running, it follows that run instead of starting another.
+2. Sends `repository_dispatch` (`chronicle-deploy`, with `release_id` and a `request_id`).
+3. Finds the run by its name, `Chronicle deploy release-00004 · <request_id>`.
+4. Watches the run until it finishes.
+5. Waits for `/chronicle/release.json` to name the release, then checks:
+   - its `content_hash` and entry count match the release;
+   - `/chronicle` links to the newest month;
+   - the newest month page has the newest entry's anchor;
+   - `rss.xml` is a feed with items.
+
+   Pages are checked for content, not just a 200, because unknown URLs fall back to the home page.
+6. If the checks fail, it redeploys the release that was live before. Pass `--no-rollback` to
+   skip this.
+7. Logs the result.
+
+If the *run* fails (for example, the build breaks), nothing was deployed and the previous
+release is still live, so there's nothing to roll back. A rollback is never itself rolled back.
+
+**Ctrl-C** stops watching, not the run. `status` picks the watch back up and finishes the job:
+the live check, a rollback if needed, and the log entry.
+
+**rollback** with no ID starts from the deploy that put the current release live and walks back
+through the log. It skips releases whose last deploy failed the checks, so repeated rollbacks
+keep stepping back. It uses the same path as `deploy`; nothing is uploaded.
+
+**The deploy log** is `deployments.jsonl` in the store, next to the releases, so every machine
+sees the same history. It starts with your first `chronicle deploy`; earlier manual runs aren't
+in it.
+
+**GitHub token** (`.env.chronicle`, never committed):
+
+```
+CHRONICLE_GITHUB_TOKEN=github_pat_…
+```
+
+Create it under GitHub → Settings → Developer settings → Fine-grained tokens:
+
+- **Repository access:** only this repo.
+- **Permissions:** Contents: Read and write (needed to send `repository_dispatch`) and
+  Actions: Read-only (to watch runs).
+
+The token is only ever sent to `api.github.com`. Set `CHRONICLE_GITHUB_REPO` if the repo is
+ever renamed.
+
+The **Run workflow** button (Actions → Deploy to Firebase Hosting on merge) still works as a
+manual fallback with a `release_id`. It just doesn't do the live checks, the rollback or the log.

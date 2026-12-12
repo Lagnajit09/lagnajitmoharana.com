@@ -517,18 +517,41 @@ html {
 
 /* Entry images stay small; click to see them full-screen (ZoomImage).
    SVGs with only a viewBox have no natural size and would stretch to the
-   column, so they get a fixed thumbnail width. Explicit sizes (![[x|400]]) win. */
+   column, so they get a fixed thumbnail width. Explicit sizes (![[x|400]]) win.
+   The width cap uses `cqi` (the prose column's width), not `%`: a percentage
+   max-width can't be resolved while the zoom button and figure size themselves
+   to their content, so they'd take the image's full natural width (the whole
+   column, for a large PNG) and leave the thumbnail stranded inside a wide frame. */
+.chronicle-prose {
+  container-type: inline-size;
+}
 .chronicle-prose:not(.chronicle-note) .blog-figure {
   width: fit-content;
   max-width: 100%;
 }
+/* The caption wraps to the thumbnail's width instead of widening the figure. */
+.chronicle-prose:not(.chronicle-note) .blog-figure figcaption {
+  contain: inline-size;
+}
 .chronicle-prose:not(.chronicle-note) img:not([width]) {
   width: auto;
-  max-width: min(100%, 26rem);
+  max-width: min(100cqi, 26rem);
   max-height: 18rem;
 }
 .chronicle-prose:not(.chronicle-note) img[src$=".svg"]:not([width]) {
   width: 26rem;
+}
+
+/* Archive folders (<details>): a chevron replaces the browser's marker. */
+.archive-summary {
+  list-style: none;
+}
+.archive-summary::-webkit-details-marker {
+  display: none;
+}
+.archive-summary:focus-visible {
+  outline: 2px solid rgb(var(--accent));
+  outline-offset: -2px;
 }
 
 .zoom-image {
