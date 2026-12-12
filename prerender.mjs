@@ -145,8 +145,13 @@ async function prerender() {
         `\n    <meta property="og:image:height" content="${size.height}" />`
     }
 
+    // data-ssr-path records which route this HTML was rendered for. Firebase's
+    // catch-all rewrite serves the home page's HTML for any path that wasn't
+    // prerendered, and main.jsx only hydrates when the path matches.
+    const ssrPath = url.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
     const html = template
       .replace('<!--ssr-head-->', headTags)
+      .replace('<div id="root">', `<div id="root" data-ssr-path="${ssrPath}">`)
       .replace('<!--ssr-body-->', appHtml)
 
     let outPath
