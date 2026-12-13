@@ -59,7 +59,7 @@ const ChronicleMonth = () => {
         <meta property="og:url" content={url} />
         <meta property="og:title" content={title} />
         <meta property="og:description" content={description} />
-        <meta property="og:image" content={`${BASE}/og-image.png`} />
+        <meta property="og:image" content={`${BASE}/og/chronicle.png`} />
         <meta property="og:image:alt" content={title} />
         <meta property="og:site_name" content="Lagnajit Moharana" />
 
@@ -68,7 +68,8 @@ const ChronicleMonth = () => {
         <meta name="twitter:creator" content="@m_lagnajit09" />
         <meta name="twitter:title" content={title} />
         <meta name="twitter:description" content={description} />
-        <meta name="twitter:image" content={`${BASE}/og-image.png`} />
+        <meta name="twitter:image" content={`${BASE}/og/chronicle.png`} />
+        <meta name="twitter:image:alt" content={title} />
 
         <script type="application/ld+json">{schema}</script>
       </Helmet>

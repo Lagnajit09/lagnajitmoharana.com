@@ -103,6 +103,7 @@ npm run chronicle -- releases                      # list releases
 npm run chronicle -- releases 4                    # one release and its changes
 npm run chronicle -- pull                          # latest release → src/content/chronicle
 npm run chronicle -- deploy                        # put latest live (see "Going live")
+npm.cmd run chronicle -- deploy --preview          # or preview it first, then: promote
 npm run chronicle -- status                        # what's live, recent deploys
 npm run chronicle -- --help
 ```
@@ -247,3 +248,36 @@ ever renamed.
 
 The **Run workflow** button (Actions → Deploy to Firebase Hosting on merge) still works as a
 manual fallback with a `release_id`. It just doesn't do the live checks, the rollback or the log.
+
+### Preview first, then promote
+
+```
+npm.cmd run chronicle -- deploy --preview       # latest → a preview channel, prints its URL
+npm.cmd run chronicle -- deploy 4 --preview     # a specific release
+npm run chronicle -- promote                    # newest checked preview → live
+npm run chronicle -- promote 4                  # the preview of release 4
+```
+
+**`deploy --preview`** runs `.github/workflows/chronicle-preview.yml`:
+
+- It builds the site with the release and deploys it to the Firebase preview channel
+  `chronicle-NNNNN`, which expires after 7 days.
+- The live site isn't touched.
+- The CLI reads the preview URL from the run's log, runs the same checks as `deploy` against
+  it, and prints the URL.
+- Previewing the same release again rebuilds its channel.
+
+**`promote`** copies the preview channel's build to live with `firebase hosting:clone`: the exact
+files you looked at, not a rebuild. It then runs the live checks, and rolls back if they fail
+(`--no-rollback` to skip that). It refuses when:
+
+- the newest preview of that release failed its checks, or hasn't finished;
+- the preview has expired, or the channel was rebuilt after it was checked;
+- the preview was built from **older code than what's live**. A preview carries the whole site,
+  so promoting it would undo later code pushes. Make a fresh preview instead.
+
+Promote shares the `production-deploy` queue with normal deploys. Previews have their own
+queue, so a preview never holds up or replaces a live deploy.
+
+`status` lists the previews that haven't expired. `deploy` without `--preview` still builds
+straight to live.

@@ -1,0 +1,117 @@
+# Chronicle preview & promote — driven by the Chronicle CLI.
+#
+#   chronicle deploy --preview   → repository_dispatch chronicle-preview  { release_id, request_id }
+#       builds the site with that release and deploys it to the Firebase preview
+#       channel chronicle-NNNNN (expires after 7 days). The live site is untouched.
+#
+#   chronicle promote            → repository_dispatch chronicle-promote  { release_id, channel, request_id }
+#       copies that channel's build to live with `firebase hosting:clone`: the
+#       exact files you checked, no rebuild.
+#
+# Preview builds have their own concurrency group (they never touch live).
+# Promote changes live, so it shares production-deploy with the main deploy
+# workflow (firebase-hosting-merge.yml): one live change at a time.
+# The CLI finds runs by their run-name and reads the preview URL from the log.
+
+name: Chronicle preview & promote
+
+on:
+  repository_dispatch:
+    types: [chronicle-preview, chronicle-promote]
+
+run-name: "${{ format('Chronicle {0} {1} · {2}', github.event.action == 'chronicle-promote' && 'promote' || 'preview', github.event.client_payload.release_id, github.event.client_payload.request_id) }}"
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    if: github.event.action == 'chronicle-preview'
+    runs-on: ubuntu-latest
+    environment: production # holds the read-only R2 token
+    concurrency:
+      group: chronicle-preview
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Pull Chronicle release
+        id: chronicle
+        env:
+          RELEASE_ID: ${{ github.event.client_payload.release_id }}
+          CHRONICLE_STORE: r2
+          CHRONICLE_R2_ACCOUNT_ID: ${{ vars.CHRONICLE_R2_ACCOUNT_ID || secrets.CHRONICLE_R2_ACCOUNT_ID }}
+          CHRONICLE_R2_BUCKET: ${{ vars.CHRONICLE_R2_BUCKET || secrets.CHRONICLE_R2_BUCKET }}
+          CHRONICLE_R2_ACCESS_KEY_ID: ${{ secrets.CHRONICLE_R2_ACCESS_KEY_ID }}
+          CHRONICLE_R2_SECRET_ACCESS_KEY: ${{ secrets.CHRONICLE_R2_SECRET_ACCESS_KEY }}
+        run: |
+          [[ "$RELEASE_ID" =~ ^release-[0-9]{5}$ ]] || { echo "::error::release_id must look like release-00004, got '$RELEASE_ID'"; exit 1; }
+          echo "channel=chronicle-${RELEASE_ID#release-}" >> "$GITHUB_OUTPUT"
+          node scripts/chronicle/cli.mjs pull "$RELEASE_ID"
+
+      - name: Build
+        run: npm run build
+        env:
+          VITE_CONTACT_WORKER_URL: ${{ secrets.VITE_CONTACT_WORKER_URL }}
+
+      - name: Check the build carries the pulled release
+        env:
+          EXPECTED: ${{ steps.chronicle.outputs.release }}
+        run: |
+          built=$(node -p "require('./dist/chronicle/release.json').release ?? 'none'")
+          echo "release.json: $built (expected: $EXPECTED)"
+          test "$built" = "$EXPECTED"
+
+      - name: Deploy to preview channel
+        id: preview
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_LAGNAJITMOHARANA08 }}
+          projectId: lagnajitmoharana08
+          channelId: ${{ steps.chronicle.outputs.channel }}
+          expires: 7d
+
+      # The CLI reads these lines from the job log (Actions: read is all it needs).
+      - name: Report preview URL
+        env:
+          URL: ${{ steps.preview.outputs.details_url }}
+          EXPIRES: ${{ steps.preview.outputs.expire_time }}
+          CHANNEL: ${{ steps.chronicle.outputs.channel }}
+        run: |
+          test -n "$URL" || { echo "::error::the deploy step reported no preview URL"; exit 1; }
+          echo "chronicle-preview-url: $URL"
+          echo "chronicle-preview-channel: $CHANNEL"
+          echo "chronicle-preview-expires: $EXPIRES"
+          echo "**Chronicle preview:** $URL (channel \`$CHANNEL\`, expires $EXPIRES)" >> "$GITHUB_STEP_SUMMARY"
+
+  promote:
+    if: github.event.action == 'chronicle-promote'
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency:
+      group: production-deploy
+      cancel-in-progress: false
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Copy the preview build to live
+        env:
+          CHANNEL: ${{ github.event.client_payload.channel }}
+          SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_LAGNAJITMOHARANA08 }}
+        run: |
+          [[ "$CHANNEL" =~ ^chronicle-[0-9]{5}$ ]] || { echo "::error::channel must look like chronicle-00004, got '$CHANNEL'"; exit 1; }
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/firebase-sa.json"
+          trap 'rm -f "$GOOGLE_APPLICATION_CREDENTIALS"' EXIT
+          (umask 077 && printf '%s' "$SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS")
+          npx --yes firebase-tools@15 hosting:clone "lagnajitmoharana:$CHANNEL" lagnajitmoharana:live \
+            --project lagnajitmoharana08 --non-interactive
+          echo "**Promoted** \`$CHANNEL\` → live" >> "$GITHUB_STEP_SUMMARY"

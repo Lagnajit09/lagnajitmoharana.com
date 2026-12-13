@@ -1,15 +1,15 @@
 /**
  * chronicle status [--no-watch]
  *
- * Latest release, what's live, the last deploys and any run in progress.
- * If a deploy's watch was interrupted (Ctrl-C), it picks the watch back up and
- * finishes the job: live check, rollback if needed, log entry.
+ * Latest release, what's live, open previews, the last deploys and any run in
+ * progress. If a deploy, preview or promote was interrupted (Ctrl-C), it picks
+ * the watch back up and finishes the job: checks, rollback if needed, log entry.
  */
 import { createStore } from "../lib/store.mjs";
 import { githubClient, ACTIVE_STATES } from "../lib/github.mjs";
 import { readLatest, readRelease } from "../lib/releases.mjs";
 import { readDeployments, deployHistory } from "../lib/deployments.mjs";
-import { liveState, findRun, followDeploy, describeRelease } from "../lib/deploy.mjs";
+import { liveState, findRun, followRun, workflowFor, describeRelease } from "../lib/deploy.mjs";
 import { c, log, fmtTime } from "../lib/ui.mjs";
 
 export const options = {
@@ -25,6 +25,12 @@ function outcomeText(d) {
   switch (f.outcome) {
     case "live":
       return c.green("✓ live");
+    case "preview-ready":
+      return c.green("✓ preview ready");
+    case "preview-checks-failed":
+      return c.red("✗ preview failed checks");
+    case "preview-unknown":
+      return c.red("✗ preview URL not found in the log");
     case "checks-failed":
       return c.red(`✗ failed checks${f.rolled_back_to ? ` → rolled back to ${f.rolled_back_to}` : ""}`);
     case "replaced":
@@ -62,6 +68,23 @@ export async function run({ config, values }) {
   }
 
   const history = deployHistory(records);
+
+  // Open previews: the newest ready one per release, not expired.
+  const seen = new Set();
+  const previews = history.filter((d) => {
+    const f = d.finished;
+    if (d.kind !== "preview" || f?.outcome !== "preview-ready" || seen.has(d.release)) return false;
+    seen.add(d.release);
+    return !f.expires_at || Date.parse(f.expires_at) > Date.now();
+  });
+  if (previews.length) {
+    log(`\n${c.bold("Previews")}`);
+    for (const d of previews) {
+      log(`  ${c.bold(d.release)}  ${c.cyan(`${d.finished.url}/chronicle`)}${d.finished.expires_at ? c.dim(`  until ${fmtTime(d.finished.expires_at)}`) : ""}`);
+    }
+    log(c.dim("  promote one with: npm run chronicle -- promote [<release-id>]"));
+  }
+
   log(`\n${c.bold("Last deploys")}`);
   if (!history.length) log(c.dim("  none yet (the deploy log starts with your first `chronicle deploy`)"));
   for (const d of history.slice(0, SHOWN)) {
@@ -74,26 +97,27 @@ export async function run({ config, values }) {
     return 0;
   }
 
-  const runs = await gh.runs({ perPage: 30 });
-  const active = runs.filter((r) => ACTIVE_STATES.has(r.status));
+  const active = (await gh.allRuns({ perPage: 30 })).filter((r) => ACTIVE_STATES.has(r.status));
   log(`\n${c.bold("Runs in progress")}`);
   if (!active.length) log(c.dim("  none"));
   for (const r of active) log(`  ${r.status.replace("_", " ").padEnd(11)} ${r.title}  ${c.dim(r.url)}`);
 
-  // Pick an interrupted deploy back up.
+  // Pick an interrupted deploy / preview / promote back up.
   const pending = history.find((d) => !d.finished && Date.now() - Date.parse(d.started_at) < RESUME_WITHIN_MS);
   if (!pending) return 0;
-  const found = await findRun(gh, pending.request_id, { timeoutMs: 0 });
+  const found = await findRun(gh, pending.request_id, { workflow: workflowFor(pending.kind), timeoutMs: 0 });
+  const what = `${pending.kind === "deploy" ? "deploy" : pending.kind} of ${pending.release} from ${fmtTime(pending.started_at)}`;
   if (!found) {
-    log(`\n${c.yellow("!")} The ${pending.release} deploy from ${fmtTime(pending.started_at)} has no run on GitHub (request ${pending.request_id}).`);
+    log(`\n${c.yellow("!")} The ${what} has no run on GitHub (request ${pending.request_id}).`);
     return 0;
   }
   if (values["no-watch"]) {
-    log(`\n${c.yellow("!")} The ${pending.release} deploy from ${fmtTime(pending.started_at)} wasn't watched to the end — run status without --no-watch to finish it.`);
+    log(`\n${c.yellow("!")} The ${what} wasn't watched to the end — run status without --no-watch to finish it.`);
     return 0;
   }
-  log(`\n${c.cyan("→")} Picking up the watch on the ${pending.release} deploy ${c.dim(`(${pending.kind}, started ${fmtTime(pending.started_at)})`)}`);
-  return followDeploy(
+  log(`\n${c.cyan("→")} Picking up the watch on the ${what}`);
+  const startedRecord = records.find((r) => r.request_id === pending.request_id && r.type === "started");
+  return followRun(
     { config, store, gh },
     {
       requestId: pending.request_id,
@@ -102,6 +126,7 @@ export async function run({ config, values }) {
       noRollback: pending.no_rollback,
       kind: pending.kind,
       run: found,
+      expectCommit: startedRecord?.expect_commit ?? null,
     }
   );
 }
