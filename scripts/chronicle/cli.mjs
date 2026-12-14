@@ -24,6 +24,7 @@ const COMMANDS = {
   deploy: () => import("./commands/deploy.mjs"),
   status: () => import("./commands/status.mjs"),
   rollback: () => import("./commands/rollback.mjs"),
+  promote: () => import("./commands/promote.mjs"),
 };
 
 const HELP = `${c.bold("chronicle")} — write, check and publish the Chronicle
@@ -51,7 +52,10 @@ ${c.bold("Commands")}
       --read-only            expect a read-only token (the CI one)
   deploy [latest|<id>]   Put a release live: run the workflow, watch it, check the site
       --no-rollback          don't redeploy the previous release if the checks fail
-  status                 Latest, live, recent deploys, runs in progress
+      --preview              build to a 7-day preview channel instead, and print its URL
+  promote [<id>]         Copy a checked preview to live (no rebuild), then check the site
+      --no-rollback          as for deploy
+  status                 Latest, live, previews, recent deploys, runs in progress
                          (resumes a deploy you stopped watching with Ctrl-C)
       --no-watch             just report, don't resume
   rollback [<id>]        Redeploy the release live before the current one (or <id>)
@@ -79,13 +83,24 @@ const GLOBAL = {
  * exports them as npm_config_<name> — `publish --dry-run` would become a real
  * publish, and `til --date …` would land in the wrong month. Refuse instead.
  */
+/**
+ * Some one-letter flags are npm shorthands, exported under another name
+ * (measured with `npm run env -<letter>`): -d → loglevel=info, -q → loglevel=warn,
+ * -n → yes="" (--no-yes), -l → long=true.
+ */
+const NPM_SHORTHANDS = { d: ["loglevel", "info"], q: ["loglevel", "warn"], n: ["yes", ""], l: ["long", "true"] };
+
 function refuseSwallowedFlags(name, optionDefs) {
   if (!process.env.npm_lifecycle_event) return;
   const flags = [];
   for (const [long, def] of Object.entries(optionDefs)) {
     // npm reads --no-x as "x = false" and exports npm_config_x, so check both names.
     const names = [long, def.short, long.startsWith("no-") && long.slice(3)].filter(Boolean);
-    if (names.some((n) => process.env[`npm_config_${n.replace(/-/g, "_")}`] !== undefined)) {
+    const shorthand = def.short && NPM_SHORTHANDS[def.short];
+    if (
+      names.some((n) => process.env[`npm_config_${n.replace(/-/g, "_")}`] !== undefined) ||
+      (shorthand && process.env[`npm_config_${shorthand[0]}`] === shorthand[1])
+    ) {
       flags.push(`--${long}`);
     }
   }

@@ -35,7 +35,7 @@ const blogsSchema = JSON.stringify({
         "url": b.link,
         "author": { "@id": `${BASE}/#person` },
         "publisher": { "@id": `${BASE}/#person` },
-        "image": `${BASE}/og-image.png`,
+        "image": `${BASE}/og/blogs.png`,
       })),
     },
   ],
@@ -113,7 +113,7 @@ const Blogs = () => {
           property="og:description"
           content="Deep dives and project write-ups: building MiniGPT from scratch, how transformers learn, Docker containerization, and introducing AutoSage."
         />
-        <meta property="og:image" content={`${BASE}/og-image.png`} />
+        <meta property="og:image" content={`${BASE}/og/blogs.png`} />
         <meta property="og:image:alt" content="Writing — Lagnajit Moharana" />
         <meta property="og:site_name" content="Lagnajit Moharana" />
         <meta property="og:locale" content="en_US" />
@@ -126,7 +126,7 @@ const Blogs = () => {
           name="twitter:description"
           content="Threads and deep dives: GPT from scratch, transformers, Docker, and AI platform write-ups."
         />
-        <meta name="twitter:image" content={`${BASE}/og-image.png`} />
+        <meta name="twitter:image" content={`${BASE}/og/blogs.png`} />
         <meta name="twitter:image:alt" content="Writing — Lagnajit Moharana" />
 
         <script type="application/ld+json">{blogsSchema}</script>

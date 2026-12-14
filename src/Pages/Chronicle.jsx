@@ -134,7 +134,7 @@ const Chronicle = () => {
         <meta property="og:url" content={`${BASE}/chronicle`} />
         <meta property="og:title" content={TITLE} />
         <meta property="og:description" content={DESCRIPTION} />
-        <meta property="og:image" content={`${BASE}/og-image.png`} />
+        <meta property="og:image" content={`${BASE}/og/chronicle.png`} />
         <meta property="og:image:alt" content={TITLE} />
         <meta property="og:site_name" content="Lagnajit Moharana" />
 
@@ -143,7 +143,8 @@ const Chronicle = () => {
         <meta name="twitter:creator" content="@m_lagnajit09" />
         <meta name="twitter:title" content={TITLE} />
         <meta name="twitter:description" content={DESCRIPTION} />
-        <meta name="twitter:image" content={`${BASE}/og-image.png`} />
+        <meta name="twitter:image" content={`${BASE}/og/chronicle.png`} />
+        <meta name="twitter:image:alt" content={TITLE} />
 
         <script type="application/ld+json">{schema}</script>
       </Helmet>

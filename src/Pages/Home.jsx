@@ -147,8 +147,7 @@ const Home = () => {
         />
         <meta property="og:image" content={`${BASE}/og-image.png`} />
         <meta property="og:image:type" content="image/png" />
-        <meta property="og:image:width" content="1200" />
-        <meta property="og:image:height" content="630" />
+        {/* og:image:width/height are added by prerender.mjs from the real file */}
         <meta property="og:image:alt" content="Lagnajit Moharana — Full-Stack Developer & AI Engineer" />
         <meta property="og:site_name" content="Lagnajit Moharana" />
         <meta property="og:locale" content="en_US" />

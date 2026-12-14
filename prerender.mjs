@@ -71,21 +71,15 @@ function readImageSize(file) {
   return null
 }
 
-// Dimensions of the og:image a given route advertises: a post's cover, or the
-// site-wide og-image.png for everything else.
-function ogImageSizeForRoute(url) {
+// Dimensions of the og:image a page advertises, read from the built file in
+// dist/ — a post's bundled cover, a page cover in public/og/, or og-image.png.
+function ogImageSize(headTags) {
   try {
-    const slug = url.replace(/^\//, '')
-    const postDir = resolve(__dirname, 'src/content/posts', slug)
-    if (slug && existsSync(join(postDir, 'index.md'))) {
-      const md = readFileSync(join(postDir, 'index.md'), 'utf-8')
-      const frontmatter = md.split(/^---\s*$/m)[1] || ''
-      const cover = /^\s*cover:\s*(.+)\s*$/m.exec(frontmatter)?.[1]?.trim().replace(/^['"]|['"]$/g, '')
-      if (cover && existsSync(join(postDir, cover))) return readImageSize(join(postDir, cover))
-      return null
-    }
-    const og = resolve(__dirname, 'public/og-image.png')
-    return existsSync(og) ? readImageSize(og) : null
+    const src = /property="og:image" content="([^"]+)"/.exec(headTags)?.[1]
+    if (!src || !src.startsWith(`${SITE}/`)) return null
+    const file = resolve(__dirname, 'dist', ...decodeURIComponent(src.slice(SITE.length + 1)).split('/'))
+    if (!file.startsWith(resolve(__dirname, 'dist')) || !existsSync(file)) return null
+    return readImageSize(file)
   } catch {
     return null
   }
@@ -139,7 +133,7 @@ async function prerender() {
 
     // Emit og:image:width/height from the actual image so previews render on
     // the first scrape. (secure_url/type/alt are already set via react-helmet.)
-    const size = ogImageSizeForRoute(url)
+    const size = ogImageSize(headTags)
     if (size && !headTags.includes('og:image:width')) {
       headTags += `\n    <meta property="og:image:width" content="${size.width}" />` +
         `\n    <meta property="og:image:height" content="${size.height}" />`

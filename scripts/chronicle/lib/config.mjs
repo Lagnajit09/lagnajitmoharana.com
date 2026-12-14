@@ -35,8 +35,11 @@ export const DEFAULT_PULL_DIR = path.join(REPO_ROOT, "src", "content", "chronicl
 export const SECRETS_FILE = path.join(REPO_ROOT, ".env.chronicle");
 export const DEFAULT_SITE_URL = "https://lagnajitmoharana.web.app";
 export const DEFAULT_GITHUB_REPO = "Lagnajit09/lagnajitmoharana.com";
-/** The workflow that deploys the site (see .github/workflows). */
-export const DEPLOY_WORKFLOW = "firebase-hosting-merge.yml";
+/** The workflows the CLI drives (see .github/workflows). */
+export const WORKFLOWS = {
+  deploy: "firebase-hosting-merge.yml", // build + deploy live (also code pushes)
+  preview: "chronicle-preview.yml", // preview channels, and promote → live
+};
 
 const R2_VARS = {
   accountId: "CHRONICLE_R2_ACCOUNT_ID",
@@ -114,7 +117,7 @@ export function loadConfig({ mode = "production" } = {}) {
   if (api !== "https://api.github.com" && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(api)) {
     throw new CliError("CHRONICLE_GITHUB_API may only be https://api.github.com (or a localhost test server).");
   }
-  const github = { token: (env.CHRONICLE_GITHUB_TOKEN || "").trim() || null, repo, api, workflow: DEPLOY_WORKFLOW };
+  const github = { token: (env.CHRONICLE_GITHUB_TOKEN || "").trim() || null, repo, api, workflows: WORKFLOWS };
 
   return { mode, chronicleDir, store, siteUrl, github };
 }

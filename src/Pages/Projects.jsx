@@ -135,7 +135,7 @@ const Projects = () => {
           property="og:description"
           content="Featured work (AutoSage, SageX CLI, Calibrated Typed Decisions), ML & AI research (MiniGPT from scratch with PyTorch), and additional full-stack apps."
         />
-        <meta property="og:image" content={`${BASE}/og-image.png`} />
+        <meta property="og:image" content={`${BASE}/og/projects.png`} />
         <meta property="og:image:alt" content="Projects — Lagnajit Moharana" />
         <meta property="og:site_name" content="Lagnajit Moharana" />
         <meta property="og:locale" content="en_US" />
@@ -148,7 +148,7 @@ const Projects = () => {
           name="twitter:description"
           content="Featured work, ML & AI research (MiniGPT from scratch), and additional full-stack apps by Lagnajit Moharana."
         />
-        <meta name="twitter:image" content={`${BASE}/og-image.png`} />
+        <meta name="twitter:image" content={`${BASE}/og/projects.png`} />
         <meta name="twitter:image:alt" content="Projects — Lagnajit Moharana" />
 
         <script type="application/ld+json">{projectsSchema}</script>

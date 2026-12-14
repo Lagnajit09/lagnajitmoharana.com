@@ -39,7 +39,7 @@ const ChronicleNote = () => {
     description: note.description,
     datePublished: note.date || undefined,
     url,
-    image: `${BASE}/og-image.png`,
+    image: `${BASE}/og/chronicle.png`,
     keywords: note.tags.join(", "),
     isPartOf: { "@id": `${BASE}/chronicle#blog` },
     author: { "@type": "Person", name: "Lagnajit Moharana", url: BASE },
@@ -58,17 +58,22 @@ const ChronicleNote = () => {
         <meta property="og:url" content={url} />
         <meta property="og:title" content={note.title} />
         <meta property="og:description" content={note.description} />
-        <meta property="og:image" content={`${BASE}/og-image.png`} />
+        <meta property="og:image" content={`${BASE}/og/chronicle.png`} />
         <meta property="og:image:alt" content={note.title} />
         <meta property="og:site_name" content="Lagnajit Moharana" />
         {note.date ? <meta property="article:published_time" content={note.date} /> : null}
+        <meta property="article:author" content={BASE} />
+        {note.tags.map((t) => (
+          <meta key={t} property="article:tag" content={t} />
+        ))}
 
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:site" content="@m_lagnajit09" />
         <meta name="twitter:creator" content="@m_lagnajit09" />
         <meta name="twitter:title" content={note.title} />
         <meta name="twitter:description" content={note.description} />
-        <meta name="twitter:image" content={`${BASE}/og-image.png`} />
+        <meta name="twitter:image" content={`${BASE}/og/chronicle.png`} />
+        <meta name="twitter:image:alt" content={note.title} />
 
         <script type="application/ld+json">{schema}</script>
       </Helmet>

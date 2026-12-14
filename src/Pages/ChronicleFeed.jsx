@@ -76,7 +76,7 @@ const ChronicleFeed = () => {
         <meta property="og:url" content={`${BASE}/chronicle/feed`} />
         <meta property="og:title" content={TITLE} />
         <meta property="og:description" content={DESCRIPTION} />
-        <meta property="og:image" content={`${BASE}/og-image.png`} />
+        <meta property="og:image" content={`${BASE}/og/chronicle.png`} />
         <meta property="og:image:alt" content={TITLE} />
         <meta property="og:site_name" content="Lagnajit Moharana" />
 
@@ -85,7 +85,8 @@ const ChronicleFeed = () => {
         <meta name="twitter:creator" content="@m_lagnajit09" />
         <meta name="twitter:title" content={TITLE} />
         <meta name="twitter:description" content={DESCRIPTION} />
-        <meta name="twitter:image" content={`${BASE}/og-image.png`} />
+        <meta name="twitter:image" content={`${BASE}/og/chronicle.png`} />
+        <meta name="twitter:image:alt" content={TITLE} />
       </Helmet>
 
       <div className="max-w-4xl mx-auto px-5 sm:px-8 pt-28 md:pt-36 pb-24 min-h-screen">
