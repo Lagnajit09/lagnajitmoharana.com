@@ -9,7 +9,7 @@ export const experiences = [
     endDate: "Present",
     logo: AccentureLogo,
     description:
-      "Building and deploying resilient infrastructure automation platforms and ServiceNow workflows across client environments to optimize operations and maintain high availability.",
+      "Core founding developer of Autogen, an internal automation application for VMware vCenter (on-prem), cloud and server operations — cutting cross-team requests like provisioning, decommissioning and patching from 3–5 days to 7–8 hours. I built its ServiceNow API integration (async tasks with completion callbacks) and run its release pipeline across 3 client environments. I also built an Azure OpenAI agent that automates Terraform, Ansible, Git and DevOps pipeline work, and won 2nd place in an Accenture inter-team hackathon with an AI agent for CI/CD and IaC.",
   },
   {
     id: "0",

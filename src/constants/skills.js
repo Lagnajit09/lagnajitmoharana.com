@@ -23,11 +23,19 @@ import FastAPI from "../assets/skills/fastapi.svg";
 import Redis from "../assets/skills/redis.svg";
 import Git from "../assets/skills/git.svg";
 import Github from "../assets/skills/github.svg";
+import PostgreSQL from "../assets/skills/pgsql.svg";
+import Vector from "../assets/skills/vector.svg";
+import Celery from "../assets/skills/celery.svg";
+import VMware from "../assets/skills/vmware.svg";
+import ServiceNow from "../assets/skills/servicenow.svg";
+import GitHubActions from "../assets/skills/githubactions.svg";
+import OpenAI from "../assets/skills/openai.svg";
 
 /**
  * `darkBg: true`     — icon needs a pill background to be visible.
  * `darkInvert: true` — icon is dark-colored; invert it in dark mode so it reads as white.
  * `text: true`       — no icon; render the name as a styled monogram instead.
+ * `wide: true`       — icon is a wide wordmark; give it a wider slot.
  */
 export const skillGroups = [
   {
@@ -38,8 +46,11 @@ export const skillGroups = [
       { name: "GCP", icon: GCP },
       { name: "Docker", icon: Docker },
       { name: "Kubernetes", icon: Kubernetes },
-      { name: "Ansible", icon: Ansible, darkBg: true, darkInvert: true },
       { name: "Terraform", icon: Terraform },
+      { name: "Ansible", icon: Ansible, darkBg: true, darkInvert: true },
+      { name: "VMware vCenter", icon: VMware, wide: true },
+      { name: "ServiceNow", icon: ServiceNow },
+      { name: "GitHub Actions", icon: GitHubActions },
       { name: "Git", icon: Git },
       { name: "GitHub", icon: Github, darkBg: true, darkInvert: true },
     ],
@@ -52,9 +63,13 @@ export const skillGroups = [
       { name: "Transformers", text: true },
       { name: "Fine-Tuning", text: true },
       { name: "LoRA", text: true },
+      { name: "Distillation", text: true },
+      { name: "Calibration", text: true },
+      { name: "Azure OpenAI", icon: OpenAI, darkInvert: true },
       { name: "LangChain", icon: LangChain },
       { name: "Agentic AI", icon: AI, darkInvert: true },
       { name: "RAG", icon: RAG, darkInvert: true },
+      { name: "Vector Search", icon: Vector, darkInvert: true },
     ],
   },
   {
@@ -74,7 +89,9 @@ export const skillGroups = [
       { name: "Python", icon: Python },
       { name: "Django", icon: Django },
       { name: "FastAPI", icon: FastAPI },
+      { name: "Celery", icon: Celery },
       { name: "Redis", icon: Redis },
+      { name: "PostgreSQL", icon: PostgreSQL },
       { name: "Prisma", icon: Prisma, darkBg: true, darkInvert: true },
     ],
   },

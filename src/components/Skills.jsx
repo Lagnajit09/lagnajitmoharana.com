@@ -81,7 +81,7 @@ const SkillIcon = ({ item }) => {
     <img
       src={item.icon}
       alt={item.name}
-      className={`w-9 h-9 object-contain transition-all duration-200${item.darkInvert ? " grayscale dark:invert opacity-80 group-hover:opacity-100" : " grayscale opacity-75 group-hover:grayscale-0 group-hover:opacity-100"}`}
+      className={`${item.wide ? "w-20 h-9" : "w-9 h-9"} object-contain transition-all duration-200${item.darkInvert ? " grayscale dark:invert opacity-80 group-hover:opacity-100" : " grayscale opacity-75 group-hover:grayscale-0 group-hover:opacity-100"}`}
     />
   );
 };

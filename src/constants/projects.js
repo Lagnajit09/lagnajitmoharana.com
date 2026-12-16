@@ -6,31 +6,49 @@ export const featuredProjects = [
     title: "AutoSage",
     link: "https://autosagex.web.app/",
     github: "https://github.com/Lagnajit09/autosage",
+    links: [
+      {
+        label: "Write-up",
+        href: "/introducing-autosage",
+      },
+      {
+        label: "Docs",
+        href: "https://autosagexdocs.web.app/",
+      },
+    ],
     tech: [
       "ReactJS",
       "Django",
-      "Redis",
+      "FastAPI",
       "Celery",
-      "GCP",
+      "Redis",
+      "Supabase",
+      "pgvector",
+      "Cloud Run",
+      "Oracle Cloud",
+      "Docker",
       "Agentic AI",
       "RAG",
-      "Supabase",
-      "Docker",
-      "Tailwind CSS",
     ],
     description:
-      "A production full-stack AI platform that automates cloud infrastructure management through RAG pipelines and agentic AI workflows. The Django backend orchestrates long-running jobs with Redis and Celery, is containerized on GCP, and uses Supabase as the vector store.",
+      "A production platform to write scripts, chain them into visual workflows and run them on real Linux and Windows servers over SSH and WinRM — from the UI, a cron schedule or a webhook, with live logs streamed to the browser. A Django and Celery control plane on Oracle Cloud hands execution to an isolated FastAPI worker on Cloud Run. Autobot, its AI copilot, writes scripts, builds workflows and investigates failed runs without ever seeing a secret, and a public RAG assistant answers questions from the docs.",
   },
   {
     id: "sagex-cli",
     year: "Aug, 2026",
     title: "SageX (CLI)",
-    status: "v1.1",
+    status: "v2.1",
     link: "https://sagecode.web.app/",
     github: "https://github.com/Lagnajit09/sagex",
-    tech: ["Python", "CLI", "AutoSage API", "Agentic AI", "RAG"],
+    links: [
+      {
+        label: "PyPI",
+        href: "https://pypi.org/project/sagex-cli/",
+      },
+    ],
+    tech: ["Python", "CLI", "TUI", "AutoSage API", "Agentic AI", "PyPI"],
     description:
-      "The command-line companion to AutoSage — bringing infrastructure automation, RAG-powered queries and agentic workflows straight to the terminal, so you can provision, inspect and manage cloud resources without leaving the shell. Actively in development since August 2026.",
+      "AutoSage in your terminal — build, run and watch workflows, scripts, vaults and triggers from a full-screen terminal app or one-shot commands. Sage, its built-in assistant, looks things up, writes and pushes scripts, runs workflows and fixes what failed, asking for approval before it changes anything and never touching secrets. Published on PyPI as sagex-cli.",
   },
   {
     id: "calibrated-typed-decisions",
@@ -52,6 +70,10 @@ export const featuredProjects = [
         href: "https://huggingface.co/m-lagnajit/ctd-student-e",
       },
       {
+        label: "Student F (DeBERTa)",
+        href: "https://huggingface.co/m-lagnajit/ctd-student-f-deberta",
+      },
+      {
         label: "Write-up",
         href: "/how-sure-is-sure-understanding-llm-calibration",
       },
@@ -62,14 +84,16 @@ export const featuredProjects = [
     tech: [
       "PyTorch",
       "ModernBERT",
+      "DeBERTa-v3",
       "Qwen2.5-7B",
+      "Phi-4",
       "Distillation",
       "Calibration",
       "LoRA",
       "HuggingFace",
     ],
     description:
-      "A published dataset, two released models and a technical report asking whether a 150M-parameter classifier can learn honest confidence from a 7B teacher's soft labels. Over 30 students across six training targets, evaluated on familiar data, an unseen label set and an unseen kind of judgment — every claim required to hold across three seeds and a paired bootstrap before it counts. The two recommended students ship as three-seed ensembles with their fitted temperature dials.",
+      "A published dataset, three released models and a 40-page technical report asking whether a 150M-parameter classifier can learn honest confidence from a 7B teacher's soft labels. Over 80 students across ten training targets, evaluated on familiar data, an unseen label set and two unseen kinds of judgment. Every claim had to hold across three seeds and a paired bootstrap, then survive a correction for 300 comparisons. A pre-registered replication with a second teacher (Phi-4) and a second student family (DeBERTa-v3) put 30 locked claims to the test: 10 replicated, 13 didn't, 7 reversed. The released students ship as three-seed ensembles with their fitted temperature dials.",
   },
 ];
 
