@@ -93,7 +93,7 @@ export const featuredProjects = [
       "HuggingFace",
     ],
     description:
-      "A published dataset, three released models and a 40-page technical report asking whether a 150M-parameter classifier can learn honest confidence from a 7B teacher's soft labels. Over 80 students across ten training targets, evaluated on familiar data, an unseen label set and two unseen kinds of judgment. Every claim had to hold across three seeds and a paired bootstrap, then survive a correction for 300 comparisons. A pre-registered replication with a second teacher (Phi-4) and a second student family (DeBERTa-v3) put 30 locked claims to the test: 10 replicated, 13 didn't, 7 reversed. The released students ship as three-seed ensembles with their fitted temperature dials.",
+      "An independent research project on calibration and knowledge distillation: can a small classifier learn honest confidence from a much larger model's probabilities? It includes an open dataset of typed decisions with teacher soft labels, controlled experiments comparing training targets on familiar and unfamiliar data, a pre-registered replication with a second teacher and student family, three released models, and a full technical report.",
   },
 ];
 
