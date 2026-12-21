@@ -11,11 +11,17 @@
  *   • The Chronicle folder itself must not be a vault root (contain .obsidian),
  *     so a mis-set CHRONICLE_DIR can't expose the rest of the vault.
  *
- * Nothing above the Chronicle folder is ever listed, read, written or stat'ed.
+ * Nothing above the Chronicle folder is ever listed, read, written or stat'ed —
+ * unless you opt in to `publish: true` notes by setting CHRONICLE_VAULT_DIR. Then
+ * notes.mjs lists the vault, reads each note's front matter, and reads in full only
+ * the notes marked `publish: true` and the files they embed (same link and
+ * dot-folder rules). Those appear here under the Chronicle path they publish at.
+ * Nothing outside the Chronicle folder is ever written.
  */
 import fs from "node:fs";
 import path from "node:path";
 import { isPublishedPath, MONTH_DIR_RE, MONTH_FILE_RE } from "../../../src/lib/chronicle/parse.js";
+import { scanPublishedNotes, readNoteFile } from "./notes.mjs";
 
 export class VaultError extends Error {}
 
@@ -34,6 +40,14 @@ export function isSafeRel(rel) {
 }
 
 const norm = (p) => (WIN ? p.toLowerCase() : p);
+
+/**
+ * A copy a sync tool made when two devices changed the same file:
+ *   Syncthing          2026-12.sync-conflict-20261221-101500-ABCDEF7.md
+ *   Dropbox, Obsidian Sync, Nextcloud   2026-12 (Laptop's conflicted copy 2026-12-21).md
+ * Never published: it would become a duplicate page, or a second copy of a month.
+ */
+export const isSyncConflict = (name) => /\.sync-conflict-\d{8}-\d{6}/i.test(name) || /\bconflicted copy\b/i.test(name);
 
 /** True when `child` is `parent` or inside it (both absolute). */
 export function isInside(parent, child) {
@@ -58,12 +72,17 @@ function realDir(dir) {
  *   files:   [{ rel, abs, size }]   — published files (abs uses forward slashes)
  *   ignored: [{ rel, reason }]      — reason: "location" | "type" | "name" | "link" | "special"
  * A missing folder is simply empty (CI builds without content).
+ *
+ * With `vaultDir`, `publish: true` notes from the rest of the vault are added to
+ * `files` (each with `from`, its vault path), and
+ *   notes: { root, issues: [{ level, file, line, message }] }
+ * reports what couldn't be published.
  */
-export function scanChronicle(dir) {
+export function scanChronicle(dir, { vaultDir = null } = {}) {
   const root = realDir(dir);
   const files = [];
   const ignored = [];
-  if (!root) return { root: null, files, ignored };
+  if (!root) return { root: null, files, ignored, notes: null };
 
   const walk = (abs, rel) => {
     let items;
@@ -104,22 +123,35 @@ export function scanChronicle(dir) {
         walk(childAbs, childRel);
         continue;
       }
-      if (!isSafeRel(childRel)) ignored.push({ rel: childRel, reason: "name" });
+      if (isSyncConflict(item.name)) ignored.push({ rel: childRel, reason: "conflict" });
+      else if (!isSafeRel(childRel)) ignored.push({ rel: childRel, reason: "name" });
       else if (!isPublishedPath(childRel))
         ignored.push({ rel: childRel, reason: MONTH_DIR_RE.test(childRel) ? "type" : "location" });
       else files.push({ rel: childRel, abs: toPosix(childAbs), size: fs.statSync(childAbs).size });
     }
   };
   walk(root, "");
+
+  let notes = null;
+  if (vaultDir) {
+    const found = scanPublishedNotes({ vaultDir, chronicleRoot: root });
+    notes = { root: found.root ?? null, issues: found.issues };
+    const own = new Set(files.map((f) => norm(f.rel)));
+    for (const f of found.files) {
+      if (own.has(norm(f.rel))) {
+        notes.issues.push({ level: "error", file: f.rel, line: 0, message: `"${f.from}" (publish: true) would replace this Chronicle file — rename one of them.` });
+      } else files.push(f);
+    }
+  }
   files.sort((a, b) => (a.rel < b.rel ? -1 : a.rel > b.rel ? 1 : 0));
-  return { root, files, ignored };
+  return { root, files, ignored, notes };
 }
 
 /**
  * Open the Chronicle folder for the CLI. All access goes through the returned
  * object; `rel` arguments are validated before anything touches the disk.
  */
-export function openVault(dir) {
+export function openVault(dir, { vaultDir = null } = {}) {
   if (!dir) {
     throw new VaultError(
       "CHRONICLE_DIR is not set. Add CHRONICLE_DIR=D:/notes/vault/chronicle to .env.local."
@@ -166,15 +198,35 @@ export function openVault(dir) {
     return resolve(rel);
   }
 
+  // `publish: true` notes from the last scan: Chronicle path → { abs, from }. Read-only.
+  let fromVault = new Map();
+  let vaultRoot = null;
+
   return {
     root,
-    scan: () => scanChronicle(root),
+    vaultDir,
+    scan() {
+      const result = scanChronicle(root, { vaultDir });
+      vaultRoot = result.notes?.root ?? null;
+      fromVault = new Map(result.files.filter((f) => f.from).map((f) => [f.rel, { abs: f.abs, from: f.from }]));
+      return result;
+    },
+    /** The vault path a published note came from, or null for a Chronicle file. */
+    sourceOf: (rel) => fromVault.get(rel)?.from ?? null,
     /** Absolute path of a Chronicle file (for an `obsidian://` link). */
     absPath: (rel) => resolve(rel),
     exists(rel) {
       return fs.existsSync(resolve(rel));
     },
     read(rel) {
+      const note = fromVault.get(rel);
+      if (note) {
+        try {
+          return readNoteFile(vaultRoot, note.abs);
+        } catch (err) {
+          throw new VaultError(`${note.from}: ${err.message}`);
+        }
+      }
       const abs = resolve(rel);
       if (!fs.lstatSync(abs).isFile()) throw new VaultError(`Not a file: ${rel}`);
       return fs.readFileSync(abs);

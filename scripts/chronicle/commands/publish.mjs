@@ -4,7 +4,8 @@
  *   1. check — errors stop the publish
  *   2. snapshot — SHA-256 of every published file
  *   3. compare with the latest release — nothing changed → nothing to do
- *   4. removed files need confirmation (type "delete", or --yes)
+ *   4. removed files, and entries missing from a month file, need confirmation
+ *      (type "delete", or --yes) — so a sync tool can't quietly unpublish anything
  *   5. upload only objects the store doesn't have yet
  *   6. create releases/release-NNNNN.json (create-only: fails if it exists)
  *   7. point latest.json at it
@@ -27,6 +28,7 @@ import {
   sha256,
 } from "../lib/releases.mjs";
 import { CliError, c, log, fmtBytes, plural, localToday, fmtTime, printIssues, issueCounts, confirmWord } from "../lib/ui.mjs";
+import { parseMonthFile, MONTH_FILE_RE } from "../../../src/lib/chronicle/parse.js";
 import { countsLine } from "./check.mjs";
 
 export const options = {
@@ -44,9 +46,36 @@ export function printDiff(diff, files, prevFiles = {}) {
   if (diff.unchanged) log(c.dim(`  ${plural(diff.unchanged, "file")} unchanged`));
 }
 
+/**
+ * Days whose entry count went down in a changed month file, compared with the
+ * parent release: [{ file, date, before, after, titles }]. Counted per day, so
+ * renaming an entry isn't reported — only an entry that's gone.
+ */
+export async function lostEntries(store, parent, diff, vault) {
+  const lost = [];
+  for (const p of diff.modified) {
+    const m = MONTH_FILE_RE.exec(p);
+    if (!m) continue;
+    const old = await store.get(objectKey(parent.files[p].object));
+    if (!old) continue;
+    const parse = (buf) => parseMonthFile(buf.toString("utf8").replace(/^﻿/, ""), { year: m[1], month: m[2] }).entries;
+    const before = parse(old);
+    const after = parse(vault.read(p));
+    const count = (list) => list.reduce((map, e) => map.set(e.date, (map.get(e.date) || 0) + 1), new Map());
+    const a = count(after);
+    for (const [date, n] of count(before)) {
+      const now = a.get(date) || 0;
+      if (now >= n) continue;
+      const kept = new Set(after.filter((e) => e.date === date).map((e) => e.title));
+      lost.push({ file: p, date, before: n, after: now, titles: before.filter((e) => e.date === date && !kept.has(e.title)).map((e) => `"${e.title}"`) });
+    }
+  }
+  return lost;
+}
+
 export async function run({ config, values }) {
   const dryRun = Boolean(values["dry-run"]);
-  const vault = openVault(config.chronicleDir);
+  const vault = openVault(config.chronicleDir, { vaultDir: config.vaultDir });
   if (isInside(DEFAULT_PULL_DIR, vault.root)) {
     throw new CliError(`${vault.root} is a pulled copy, not your vault. Point CHRONICLE_DIR at the vault's chronicle folder.`);
   }
@@ -92,18 +121,25 @@ export async function run({ config, values }) {
   );
   log(`Release: ${c.bold(id)}${parent ? c.dim(` (parent ${parent.id})`) : ""}${values.message ? ` — ${values.message}` : ""}`);
 
-  // 4. deletions need an explicit yes
-  if (diff.removed.length) {
+  // 4. deletions need an explicit yes — whole files, and entries that vanished from a month file
+  // (a sync tool that settles a conflict by keeping one device's copy can silently drop an entry).
+  const lost = await lostEntries(store, parent, diff, vault);
+  if (lost.length) {
+    log(`\n${c.yellow("!")} Entries missing compared with ${parent.id}:`);
+    for (const l of lost) log(`  ${c.red("-")} ${l.file}  ${l.date}: ${l.before} → ${l.after} ${l.before - l.after === 1 ? "entry" : "entries"}${l.titles.length ? c.dim(`  (${l.titles.join(", ")})`) : ""}`);
+  }
+  if (diff.removed.length || lost.length) {
     const all = !Object.keys(snap.files).length;
-    const what = all
-      ? c.red(`This removes EVERY file (${diff.removed.length}) from the published Chronicle.`)
-      : `This removes ${plural(diff.removed.length, "file")} from the published Chronicle.`;
+    const parts = [];
+    if (diff.removed.length) parts.push(all ? `EVERY file (${diff.removed.length})` : plural(diff.removed.length, "file"));
+    if (lost.length) parts.push(plural(lost.reduce((n, l) => n + l.before - l.after, 0), "entry", "entries"));
+    const what = all ? c.red(`This removes ${parts.join(" and ")} from the published Chronicle.`) : `This removes ${parts.join(" and ")} from the published Chronicle.`;
     if (dryRun) log(`\n${c.yellow("!")} ${what} A real publish will ask you to confirm.`);
     else if (!values.yes && !(await confirmWord(`\n${what}`, "delete"))) {
       throw new CliError(
         process.stdin.isTTY
           ? "Cancelled — nothing was written."
-          : "Removing files needs confirmation: re-run in a terminal, or pass --yes. Nothing was written."
+          : "Removing files or entries needs confirmation: re-run in a terminal, or pass --yes. Nothing was written."
       );
     }
   }

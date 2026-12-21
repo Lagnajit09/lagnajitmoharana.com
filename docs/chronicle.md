@@ -77,6 +77,159 @@ tags: [nlp, tokenization]
 
 Without `title`, the first `# Heading` (or the file name) is used.
 
+### Publishing a note from anywhere in the vault (`publish: true`)
+
+A note outside `chronicle/` can be published as a write-up too, without moving it. Set this once
+in `.env.local`:
+
+```
+CHRONICLE_VAULT_DIR=D:/notes/vault
+```
+
+Then give the note `publish: true` and a `date` in its front matter:
+
+```markdown
+---
+title: What I know about RAG
+description: Retrieval, chunking and why it fails.
+date: 2026-12-18
+tags: [rag, llm]
+publish: true
+---
+```
+
+- **Where it appears:** the month of its `date`, as `/chronicle/2026/12/<file-name-as-slug>`,
+  exactly like a write-up in `2026/12/assets/`. Link to it from an entry by name:
+  `[[What I know about RAG]]` (or its file name).
+- **What goes with it:** the images and files it embeds or links (png, jpg, svg, pdf…). Links to
+  other notes stay plain text, unless those notes are published too.
+- **What doesn't:** everything else. `.obsidian`, `.trash` and other dot-folders, links and
+  junctions are skipped. For every other note, only its front matter is read.
+- **Taking it down:** remove `publish: true` (or set it to `false`). The next `publish` lists the
+  page as removed and asks you to confirm, just like deleting a file.
+- `check` names the note each page came from. It reports a `publish: true` note without a valid
+  `date` (a warning, not published) and two files that would land on the same name (an error).
+
+`npm run dev` previews these notes too, and picks up a newly added `publish: true` on save.
+
+## Writing from Obsidian (QuickAdd), and from your phone
+
+[`examples/obsidian/chronicle-entry.js`](../examples/obsidian/chronicle-entry.js) is a
+[QuickAdd](https://github.com/chhoumann/quickadd) script that does what `til` does: it asks for a
+title and tags, adds `## YYYY-MM-DD · Title` to this month's file (creating it if needed), and
+puts the cursor under the heading. It writes exactly what `til` writes.
+
+**Set it up once (desktop):**
+
+1. Settings → Community plugins → Browse → install and enable **QuickAdd**.
+2. Copy `chronicle-entry.js` into the vault, outside `chronicle/` (e.g. `scripts/chronicle-entry.js`).
+   If your Chronicle folder isn't called `chronicle`, edit `CHRONICLE_FOLDER` at the top.
+3. QuickAdd settings → add a choice "New Chronicle entry" of type **Macro** → open its settings
+   (⚙) → under **User Scripts** pick `chronicle-entry` → Add. In older QuickAdd versions, make
+   the macro first under **Manage Macros**, then pick it in the choice.
+4. Click ⚡ next to the choice to put it in the command palette.
+5. Settings → Hotkeys → search "New Chronicle entry" → click ⊕ → press e.g. `Ctrl+Alt+N`.
+   If Obsidian shows the combination in red, it's taken (`Ctrl+Shift+T` is "Undo close tab");
+   pick another.
+
+**Optional: a hotkey that works from anywhere in Windows.** Obsidian's hotkeys only work while
+its window is focused. QuickAdd also answers the link
+`obsidian://quickadd?choice=New%20Chronicle%20entry&vault=vault` (the choice name must match
+exactly), so a Start-menu shortcut with a shortcut key can open it from any app:
+
+```powershell
+$s = (New-Object -ComObject WScript.Shell).CreateShortcut("$env:APPDATA\Microsoft\Windows\Start Menu\Programs\New Chronicle entry.lnk")
+$s.TargetPath = "$env:WINDIR\explorer.exe"
+$s.Arguments  = '"obsidian://quickadd?choice=New%20Chronicle%20entry&vault=vault"'
+$s.Hotkey     = "CTRL+ALT+L"
+$s.Save()
+```
+
+Use a different key from the in-app one. Windows can take a second or two to react to
+shortcut keys. Delete the `.lnk` to undo.
+
+**On your phone:** the script only uses Obsidian's own API, so it runs on mobile. Sync the vault
+for free with **Remotely Save** and a private R2 bucket (below). The script arrives through the
+sync, as a normal vault file, but plugin settings and hotkeys live in `.obsidian/`, which Remotely
+Save doesn't sync by default: install QuickAdd on the phone, add the same Macro choice and click
+⚡ there too. Phones have no hotkeys, so use one of these instead:
+
+- **Toolbar button:** Settings → Toolbar (called Mobile in some versions) → search "New
+  Chronicle entry" → add it, then drag it to the front of the list.
+- **Pull-down gesture:** Settings → Interface (or Mobile) → *Configure mobile Quick Action* →
+  pick "QuickAdd: New Chronicle entry". Pulling down from the top of a note then runs it. This
+  replaces the default (opening the command palette).
+- **Bluetooth keyboard:** Settings → Hotkeys works on Android too, as on the desktop.
+
+Pasted photos go to `assets/` next to the month file, as on the desktop.
+
+Publishing still happens on the laptop. Run `publish` yourself, or let the
+[daily batch](#publishing-on-a-timer-batch-and-schedule) pick up what synced.
+
+### Syncing the vault with your phone, for free (Remotely Save + R2)
+
+Remotely Save is a free Obsidian plugin that syncs the vault through a storage bucket. You use
+Cloudflare R2 already, and its free tier (10 GB) is far more than a notes vault needs. The vault
+gets **its own bucket and its own token**, never the Chronicle bucket, and is **encrypted** on
+your devices before upload. R2 only ever holds unreadable copies of your private notes.
+
+**1. In Cloudflare (laptop browser)**
+
+1. R2 → **Create bucket** → name it e.g. `vault-sync`, location Automatic. Keep it private: no
+   public access, no custom domain.
+2. R2 → **Manage API tokens** → **Create API token**:
+   - Permissions: **Object Read & Write**
+   - **Apply to specific buckets only** → `vault-sync`. So this token can't touch the Chronicle bucket.
+3. Copy the **Access Key ID**, the **Secret Access Key** and the **S3 endpoint**
+   (`https://<account-id>.r2.cloudflarestorage.com`). The secret is shown only once.
+
+**2. On the laptop first (Obsidian desktop)**
+
+1. Back up the vault folder (copy `D:\notes\vault` somewhere). The plugin's authors recommend
+   this before the first sync.
+2. Settings → Community plugins → Browse → install and enable **Remotely Save**.
+3. Its settings → remote service **S3 or compatible**:
+   - Endpoint: the S3 endpoint above · Region: `auto` (if it's refused, `us-east-1`)
+   - Access Key ID / Secret Access Key: the new token's
+   - Bucket name: `vault-sync`
+   - Then **Check connectivity**.
+4. Set an **encryption password**, before the first sync. Use a long one and keep it in your
+   password manager. The phone needs the same password, and a lost password can't be recovered.
+5. Sync settings: **sync on startup** on, **auto sync** every 5 minutes. For conflicts, choose
+   **keep newer**.
+6. Run the first sync, and wait until it finishes.
+
+**3. On the Android phone**
+
+1. Install **Obsidian** from the Play Store → **Create new vault**, with **exactly the same name**
+   as the laptop's (`vault`), stored on the device. Leave it empty. Remotely Save keeps each
+   vault in a folder of the bucket named after the vault, so a different name would start an
+   empty second copy.
+2. Settings → Community plugins → turn on → Browse → install and enable **Remotely Save**.
+3. Enter exactly the same settings as on the laptop: endpoint, region, keys, bucket and
+   **the same encryption password**. (Or use the plugin's option to export the settings as a
+   QR code on the laptop and scan it on the phone, if your version has it.)
+4. Sync. The whole vault comes down. Then turn on **sync on startup** and **auto sync** here too.
+5. Install **QuickAdd**, add the "New Chronicle entry" Macro choice (as on the desktop, picking
+   the synced `chronicle-entry.js`), and put the command on the mobile toolbar.
+
+**Everyday use**
+
+- **Phone:** open Obsidian (it syncs on startup) → toolbar button → title, tags → write → wait
+  for the sync (or tap the Remotely Save icon) before closing the app.
+- **Laptop:** Obsidian open (auto sync) → the batch at 21:30 publishes what arrived. Or run
+  `publish` yourself.
+- **Don't edit the same month file on both devices between syncs.** With "keep newer", the older
+  edit is replaced, not merged. The Chronicle catches what this would remove from the site: if a
+  publish would drop an entry that was published before, it lists it and asks you to type
+  `delete`, and the batch refuses outright. Recover the entry from the published release with
+  `npm run chronicle -- pull` if you need its text.
+
+**Guards in `check`:** sync conflict copies are never published.
+`*.sync-conflict-*` (Syncthing) and `… (… conflicted copy …)` (Dropbox, Nextcloud, Obsidian
+Sync) in the Chronicle folder are errors, so nothing publishes until you merge and delete them.
+That covers switching sync tools later, too.
+
 ## Previewing
 
 `.env.local` points the site at the vault (`CHRONICLE_DIR=D:/notes/vault/chronicle`).
@@ -105,6 +258,8 @@ npm run chronicle -- pull                          # latest release → src/cont
 npm run chronicle -- deploy                        # put latest live (see "Going live")
 npm.cmd run chronicle -- deploy --preview          # or preview it first, then: promote
 npm run chronicle -- status                        # what's live, recent deploys
+npm.cmd run chronicle -- gc --dry-run              # old releases gc would remove (see below)
+npm run chronicle -- schedule                      # the optional daily batch task
 npm run chronicle -- --help
 ```
 
@@ -129,13 +284,16 @@ npm run chronicle -- --help
 
 ### What the CLI can touch
 
-- **Reads:** only `CHRONICLE_DIR`. Paths with `..`, absolute paths, dot-folders (`.obsidian`,
+- **Reads:** `CHRONICLE_DIR`. Paths with `..`, absolute paths, dot-folders (`.obsidian`,
   `.trash`) and links/junctions are refused; `CHRONICLE_DIR` itself may not be a vault root.
-  `[[links]]` are resolved against the list of Chronicle files only — nothing outside is
-  ever opened or listed.
-- **Writes in the vault:** only month files (`YYYY/MM/YYYY-MM.md`), only by `til`.
-- **Writes elsewhere:** only inside the repo — the local store (`.chronicle-store/`, until R2
-  in Phase 4) and the `pull` output.
+  `[[links]]` are resolved against the list of Chronicle files only.
+- **Only if you set `CHRONICLE_VAULT_DIR`:** the vault is listed (names only, same dot-folder and
+  link rules). Each note's front matter is read, and only `publish: true` notes and the files
+  they embed are read in full. Without that setting, nothing outside `CHRONICLE_DIR` is opened.
+- **Writes in the vault:** only month files (`YYYY/MM/YYYY-MM.md`), only by `til`. Notes outside
+  the Chronicle folder are never written.
+- **Writes elsewhere:** only inside the repo (the local store, the `pull` output, the batch log),
+  and the configured store. Only `gc` deletes from the store, and only releases and objects.
 
 The site build uses the same scanner, so it follows the same rules.
 
@@ -281,3 +439,54 @@ queue, so a preview never holds up or replaces a live deploy.
 
 `status` lists the previews that haven't expired. `deploy` without `--preview` still builds
 straight to live.
+
+## Publishing on a timer (batch and schedule)
+
+Optional. Instead of publishing after every entry, let the laptop do it once a day:
+
+```
+npm.cmd run chronicle -- schedule install --at 21:30 --deploy   # every day: publish + deploy
+npm.cmd run chronicle -- schedule install --at 21:30            # publish only (deploy yourself)
+npm run chronicle -- schedule                                   # next run, last run, its output
+npm run chronicle -- schedule remove                            # stop it
+npm.cmd run chronicle -- batch --dry-run                        # what the job would do right now
+```
+
+- `schedule install` adds a Windows Task Scheduler task, **Chronicle batch**. It runs as you,
+  only while you're logged in, with no console window. If the laptop was off at that time, it
+  runs as soon as it can.
+- The task runs `scripts/chronicle/batch.cmd`, i.e. `chronicle batch`:
+  `check` → `publish` if anything changed → `deploy latest` (with `--deploy`) if it isn't live.
+  Nothing changed means nothing happens.
+- **It never deletes.** If files were removed from the vault, the job stops and leaves the publish
+  to you in a terminal, so a sync hiccup can't unpublish anything. It never runs `gc`.
+- Output is appended to `.chronicle-batch.log` (gitignored). Only one batch runs at a time.
+
+## Cleaning up the store (gc)
+
+Releases share their files, so the store grows slowly. Still, every publish keeps a full snapshot.
+`gc` trims old ones. **It only ever runs when you start it by hand on your laptop.** It refuses
+in CI and from the batch job, needs an interactive terminal, and asks you to type `gc`. It never
+touches the vault.
+
+```
+npm.cmd run chronicle -- gc --dry-run          # the plan: what stays, what goes, and why
+npm run chronicle -- gc                        # do it (asks you to type "gc")
+npm.cmd run chronicle -- gc --keep-days 180    # a shorter full-history window
+npm.cmd run chronicle -- gc --no-month-final   # don't keep one release per older month
+```
+
+**What stays:**
+
+- **The last year, in full:** every release from the last 365 days (`--keep-days`).
+- **One record per older month:** the last release of each calendar month, as that month's
+  snapshot. `pull <id>` can still rebuild how the Chronicle looked at the end of any month.
+- **Anything in use:** the live release, the one in `latest.json`, the highest release number
+  (so IDs are never reused), anything a running deploy or an unexpired preview needs, and what
+  `rollback` would go back to.
+- **Anything it can't read** is left alone.
+
+Everything else is deleted: releases first, then the objects no remaining release uses. Objects
+less than a day old are left alone, in case a publish is in progress. If the store or what's
+live changes between the plan and your "gc", nothing is deleted. Each run is recorded in
+`gc.jsonl` in the store. `releases <id>` then says when a parent release was removed.

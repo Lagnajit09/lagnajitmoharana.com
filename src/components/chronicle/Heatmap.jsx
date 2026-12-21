@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { dateToUTC, utcToDate, formatDay } from "../../lib/chronicle/parse";
 
@@ -7,21 +7,35 @@ const WEEKDAYS = ["Mon", "", "Wed", "", "Fri", "", ""];
 const LEVELS = ["bg-border-soft/60", "bg-accent/40", "bg-accent/70", "bg-accent"];
 const levelFor = (count) => LEVELS[Math.min(count, 3)];
 
+/** The visitor's local calendar date, as `YYYY-MM-DD`. */
+const localToday = () => {
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+};
+
 /**
- * GitHub-style activity grid: one column per week (Mon–Sun), ending on
- * `endDate` (the build date, so prerender and hydration agree). Days with
- * entries link to the first entry of that day.
+ * GitHub-style activity grid: one column per week (Mon–Sun). It first renders
+ * up to `endDate` (the build date, so prerender and hydration agree), then
+ * extends to the visitor's today, so days since the last build show as empty.
+ * Days with entries link to the first entry of that day.
  */
 const Heatmap = ({ activity, endDate, weeks = 53 }) => {
   const scrollRef = useRef(null);
+  const [endDay, setEndDay] = useState(endDate);
+
+  useEffect(() => {
+    const today = localToday();
+    if (today > endDate) setEndDay(today);
+  }, [endDate]);
 
   // On narrow screens the grid scrolls; start at the most recent weeks.
   useEffect(() => {
     const el = scrollRef.current;
     if (el) el.scrollLeft = el.scrollWidth;
-  }, []);
+  }, [endDay]);
 
-  const end = dateToUTC(endDate);
+  const end = dateToUTC(endDay);
   const endDow = (new Date(end).getUTCDay() + 6) % 7; // Monday = 0
   const start = end - (endDow + (weeks - 1) * 7) * DAY;
 

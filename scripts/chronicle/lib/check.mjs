@@ -29,6 +29,10 @@ const BIG_IMAGE = 2 * MB;
 const PARSE_LEVEL = { "unclosed-fence": "error", "invalid-date": "error", "wrong-month": "error", "no-title": "warn" };
 
 const IGNORED_MESSAGE = {
+  conflict: [
+    "error",
+    "A sync conflict copy (two devices changed the same file). Merge anything you need into the original, then delete this copy — nothing is published until it's gone.",
+  ],
   link: ["warn", "Link or junction — never followed, not published."],
   name: ["warn", "File name not allowed (leading/trailing dot or special characters) — not published."],
   special: ["warn", "Could not be read — not published."],
@@ -43,7 +47,7 @@ const blank = (s) => s.replace(/[^\n]/g, " ");
  * blanked out (newlines kept, so offsets and line numbers still line up).
  * Mirrors what transformObsidian rewrites, so we only check live links.
  */
-function proseOnly(text) {
+export function proseOnly(text) {
   const { content } = parseFrontmatter(text);
   let out = blank(text.slice(0, text.length - content.length));
   for (const seg of splitByFences(content)) {
@@ -72,9 +76,13 @@ function lineFinder(text) {
 }
 
 export function runCheck(vault, { today }) {
-  const { files, ignored } = vault.scan();
+  const { files, ignored, notes } = vault.scan();
   const issues = [];
   const add = (level, file, line, message) => issues.push({ level, file, line, message });
+  for (const i of notes?.issues ?? []) issues.push(i);
+  for (const f of files) {
+    if (f.from && /\.md$/i.test(f.rel)) add("info", f.rel, 0, `Published from the vault note ${f.from} (publish: true).`);
+  }
   const findRel = makeFinder(files.map((f) => f.rel));
   const referenced = new Set();
   const summary = { months: 0, entries: 0, drafts: 0, notes: 0, assets: 0, files: files.length, bytes: 0 };

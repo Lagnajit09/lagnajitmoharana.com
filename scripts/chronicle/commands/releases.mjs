@@ -6,6 +6,7 @@ import { createStore } from "../lib/store.mjs";
 import { listReleaseIds, readLatest, readRelease, parseReleaseId, diffFiles } from "../lib/releases.mjs";
 import { CliError, c, log, fmtBytes, plural, fmtTime } from "../lib/ui.mjs";
 import { printDiff } from "./publish.mjs";
+import { readGcLog } from "../lib/gc.mjs";
 
 export const options = {
   limit: { type: "string", short: "l" },
@@ -26,7 +27,16 @@ async function show(store, id, latestId, listFiles) {
   );
 
   const parent = r.parent ? await readRelease(store, r.parent).catch(() => null) : null;
-  log(parent ? `\nChanges since ${parent.id}:` : r.parent ? `\n${c.yellow("!")} Parent ${r.parent} is missing.` : "\nFirst release:");
+  const gone = !parent && r.parent ? (await readGcLog(store))[r.parent] : null;
+  log(
+    parent
+      ? `\nChanges since ${parent.id}:`
+      : gone
+        ? `\n${c.dim(`Parent ${r.parent} was removed by gc on ${fmtTime(gone)} — listing every file as added:`)}`
+        : r.parent
+          ? `\n${c.yellow("!")} Parent ${r.parent} is missing.`
+          : "\nFirst release:"
+  );
   printDiff(diffFiles(parent?.files, r.files), r.files, parent?.files);
 
   if (listFiles) {

@@ -25,6 +25,9 @@ const COMMANDS = {
   status: () => import("./commands/status.mjs"),
   rollback: () => import("./commands/rollback.mjs"),
   promote: () => import("./commands/promote.mjs"),
+  gc: () => import("./commands/gc.mjs"),
+  batch: () => import("./commands/batch.mjs"),
+  schedule: () => import("./commands/schedule.mjs"),
 };
 
 const HELP = `${c.bold("chronicle")} — write, check and publish the Chronicle
@@ -59,13 +62,25 @@ ${c.bold("Commands")}
                          (resumes a deploy you stopped watching with Ctrl-C)
       --no-watch             just report, don't resume
   rollback [<id>]        Redeploy the release live before the current one (or <id>)
+  gc                     Delete old releases and unused objects from the store — by hand only:
+                         keeps the last year in full and the last release of every older month
+      -n, --dry-run          show the plan, delete nothing
+      --keep-days N          keep everything from the last N days (default 365)
+      --no-month-final       don't keep one release per older month
+  batch                  Publish what changed (the scheduled job; never deletes, never runs gc)
+      --deploy               and put it live
+      -n, --dry-run          show what it would publish
+  schedule [install|remove] Show, add or remove the daily batch task (Windows Task Scheduler)
+      --at HH:MM             time of day for install (default 21:30)
+      --deploy               the task deploys too
 
 ${c.bold("Global")}
   --mode <mode>          env files to read, as in Vite (default: production)
   -h, --help
 
 ${c.bold("Settings")}
-  CHRONICLE_DIR          (.env.local) the vault's chronicle folder — the only folder ever read
+  CHRONICLE_DIR          (.env.local) the vault's chronicle folder
+  CHRONICLE_VAULT_DIR    (.env.local, optional) the vault root — publishes notes marked publish: true
   CHRONICLE_STORE        local (default) or r2
   CHRONICLE_STORE_DIR    local store folder (default: .chronicle-store)
   CHRONICLE_R2_*         (.env.chronicle) R2 account, bucket and token — see .env.chronicle.example

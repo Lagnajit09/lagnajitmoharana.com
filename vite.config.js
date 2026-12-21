@@ -54,15 +54,21 @@ export default defineConfig(({ mode }) => {
     path.resolve(process.cwd(), process.env.CHRONICLE_DIR || env.CHRONICLE_DIR || "src/content/chronicle")
   );
 
+  // Optional: the vault root, so `publish: true` notes elsewhere in it preview too.
+  // Only used when the content comes straight from the vault (not a pulled release).
+  const vaultSetting = process.env.CHRONICLE_VAULT_DIR || env.CHRONICLE_VAULT_DIR;
+  const vaultDir = vaultSetting ? canonical(path.resolve(process.cwd(), vaultSetting)) : null;
+  const useVault = vaultDir && chronicleDir.toLowerCase().startsWith(`${vaultDir.toLowerCase()}/`) ? vaultDir : null;
+
   return {
-    plugins: [react(), chronicle({ dir: chronicleDir }), previewDirectoryIndex()],
+    plugins: [react(), chronicle({ dir: chronicleDir, vaultDir: useVault }), previewDirectoryIndex()],
     define: {
       // One date for the whole build so the heatmap prerenders and hydrates identically.
       __BUILD_DATE__: JSON.stringify(process.env.BUILD_DATE || new Date().toISOString().slice(0, 10)),
     },
     server: {
       // Allow the dev server to read a Chronicle folder outside the project.
-      fs: { allow: [searchForWorkspaceRoot(process.cwd()), chronicleDir] },
+      fs: { allow: [searchForWorkspaceRoot(process.cwd()), useVault ?? chronicleDir] },
     },
     build: {
       // Always emit real files (never data: URIs) for:
@@ -71,7 +77,8 @@ export default defineConfig(({ mode }) => {
       //    rendering (react-markdown strips data: URLs) and into rss.xml.
       assetsInlineLimit: (file) => {
         const f = file.split(path.sep).join("/").toLowerCase();
-        if (f.endsWith(".pdf") || f.startsWith(`${chronicleDir.toLowerCase()}/`)) return false;
+        const contentRoot = (useVault ?? chronicleDir).toLowerCase();
+        if (f.endsWith(".pdf") || f.startsWith(`${contentRoot}/`)) return false;
         return undefined;
       },
     },

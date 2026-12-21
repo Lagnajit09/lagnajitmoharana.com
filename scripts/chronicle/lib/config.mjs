@@ -7,6 +7,7 @@
  * so secrets stay out of every dev server and build.
  *
  *   CHRONICLE_DIR                    the Chronicle folder inside the vault (til/check/publish)
+ *   CHRONICLE_VAULT_DIR              optional: the vault root, to publish `publish: true` notes
  *   CHRONICLE_STORE                  "local" (default) or "r2"
  *   CHRONICLE_STORE_DIR              local store folder, default .chronicle-store (inside the repo)
  *   CHRONICLE_R2_ACCOUNT_ID          Cloudflare account ID (32 hex characters)
@@ -70,6 +71,11 @@ export function loadConfig({ mode = "production" } = {}) {
   }
 
   const chronicleDir = env.CHRONICLE_DIR ? path.resolve(REPO_ROOT, env.CHRONICLE_DIR) : null;
+  // Opt-in: the vault root, to publish `publish: true` notes from anywhere in it.
+  const vaultDir = env.CHRONICLE_VAULT_DIR ? path.resolve(REPO_ROOT, env.CHRONICLE_VAULT_DIR) : null;
+  if (vaultDir && chronicleDir && (!isInside(vaultDir, chronicleDir) || isInside(chronicleDir, vaultDir))) {
+    throw new CliError(`CHRONICLE_VAULT_DIR (${vaultDir}) must be the vault that contains CHRONICLE_DIR (${chronicleDir}).`);
+  }
   const kind = (env.CHRONICLE_STORE || "local").toLowerCase();
   const store = { kind };
 
@@ -119,5 +125,5 @@ export function loadConfig({ mode = "production" } = {}) {
   }
   const github = { token: (env.CHRONICLE_GITHUB_TOKEN || "").trim() || null, repo, api, workflows: WORKFLOWS };
 
-  return { mode, chronicleDir, store, siteUrl, github };
+  return { mode, chronicleDir, vaultDir, store, siteUrl, github };
 }

@@ -30,7 +30,7 @@ export function countsLine({ errors, warnings, notes }) {
 }
 
 export async function run({ config, values }) {
-  const vault = openVault(config.chronicleDir);
+  const vault = openVault(config.chronicleDir, { vaultDir: config.vaultDir });
   const { issues, summary } = runCheck(vault, { today: localToday() });
   const counts = issueCounts(issues);
 

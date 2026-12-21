@@ -6,6 +6,7 @@
  *   releases/release-00001.json    immutable snapshot: path → object
  *   latest.json                    the newest release
  *   deployments.jsonl              deploy log (Phase 6)
+ *   gc.jsonl                       what each `chronicle gc` removed (Phase 8)
  *
  * Backend interface (all async):
  *   get(key)            → Buffer | null
@@ -13,8 +14,10 @@
  *   put(key, body)      → overwrite
  *   putIfAbsent(key, body) → true if created, false if the key already existed
  *   list(prefix)        → keys under "objects/" or "releases/"
- *   deleteProbe(key)    → remove a `chronicle store verify` test key (nothing else
- *                         can be deleted until `gc` exists)
+ *   listEntries(prefix) → [{ key, modified: Date | null, size }] for the same keys
+ *   remove(key)         → delete one release or object — used only by `chronicle gc`.
+ *                         latest.json and the logs can never be deleted.
+ *   deleteProbe(key)    → remove a `chronicle store verify` test key
  *
  * Keys are checked against a strict allow-list, so a backend can only ever
  * address files inside its own store.
@@ -27,11 +30,18 @@ import { r2Store } from "./store-r2.mjs";
 
 export const PROBE_RE = /^probe\/[0-9a-f]{16}\.txt$/;
 const KEY_RE =
-  /^(?:objects\/sha256-[0-9a-f]{64}\.[a-z0-9]{1,8}|releases\/release-\d{5}\.json|latest\.json|deployments\.jsonl|probe\/[0-9a-f]{16}\.txt)$/;
+  /^(?:objects\/sha256-[0-9a-f]{64}\.[a-z0-9]{1,8}|releases\/release-\d{5}\.json|latest\.json|deployments\.jsonl|gc\.jsonl|probe\/[0-9a-f]{16}\.txt)$/;
 const PREFIXES = new Set(["objects/", "releases/"]);
+/** The only keys `remove` accepts: releases and content objects. */
+const REMOVABLE_RE = /^(?:objects\/sha256-[0-9a-f]{64}\.[a-z0-9]{1,8}|releases\/release-\d{5}\.json)$/;
 
 export function checkKey(key) {
   if (!KEY_RE.test(key)) throw new CliError(`Invalid store key: ${JSON.stringify(key)}`);
+  return key;
+}
+
+export function checkRemovable(key) {
+  if (!REMOVABLE_RE.test(key)) throw new CliError(`Refusing to delete ${JSON.stringify(key)} — only releases and objects can be removed.`);
   return key;
 }
 
@@ -106,6 +116,18 @@ function localStore(dir) {
         throw err;
       }
       return names.map((n) => `${prefix}${n}`).filter((k) => KEY_RE.test(k));
+    },
+
+    async listEntries(prefix) {
+      const keys = await this.list(prefix);
+      return keys.map((key) => {
+        const st = fs.statSync(abs(key));
+        return { key, modified: st.mtime, size: st.size };
+      });
+    },
+
+    async remove(key) {
+      fs.rmSync(abs(checkRemovable(key)), { force: true });
     },
 
     async deleteProbe(key) {

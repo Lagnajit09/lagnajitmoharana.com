@@ -11,7 +11,7 @@
  */
 import { AwsClient } from "aws4fetch";
 import { CliError } from "./ui.mjs";
-import { checkKey, checkPrefix, isStoreKey, PROBE_RE } from "./store.mjs";
+import { checkKey, checkPrefix, checkRemovable, isStoreKey, PROBE_RE } from "./store.mjs";
 
 const TIMEOUT_MS = 30_000;
 const ATTEMPTS = 3;
@@ -131,8 +131,12 @@ export function r2Store({ accountId, bucket, accessKeyId, secretAccessKey, endpo
     },
 
     async list(prefix) {
+      return (await store.listEntries(prefix)).map((e) => e.key);
+    },
+
+    async listEntries(prefix) {
       checkPrefix(prefix);
-      const keys = [];
+      const entries = [];
       let token = null;
       do {
         const q = new URLSearchParams({ "list-type": "2", prefix, "max-keys": "1000" });
@@ -140,15 +144,24 @@ export function r2Store({ accountId, bucket, accessKeyId, secretAccessKey, endpo
         const { res } = await send("GET", `${base}?${q}`, {}, `LIST ${prefix}`);
         if (res.status !== 200) throw await httpError(res, `LIST ${prefix}`, bucket);
         const xml = await res.text();
-        for (const m of xml.matchAll(/<Key>([^<]*)<\/Key>/g)) {
-          const key = xmlText(m[1]);
-          if (isStoreKey(key)) keys.push(key);
+        for (const m of xml.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)) {
+          const key = xmlText(/<Key>([^<]*)<\/Key>/.exec(m[1])?.[1] ?? "");
+          if (!isStoreKey(key)) continue;
+          const when = Date.parse(/<LastModified>([^<]*)<\/LastModified>/.exec(m[1])?.[1] ?? "");
+          const size = Number(/<Size>(\d+)<\/Size>/.exec(m[1])?.[1] ?? NaN);
+          entries.push({ key, modified: Number.isNaN(when) ? null : new Date(when), size: Number.isFinite(size) ? size : 0 });
         }
         token = /<IsTruncated>true<\/IsTruncated>/.test(xml)
           ? xmlText(/<NextContinuationToken>([^<]*)<\/NextContinuationToken>/.exec(xml)?.[1] || "") || null
           : null;
       } while (token);
-      return keys;
+      return entries;
+    },
+
+    async remove(key) {
+      const { res } = await send("DELETE", url(checkRemovable(key)));
+      if (res.status !== 204 && res.status !== 200 && res.status !== 404) throw await httpError(res, `DELETE ${key}`, bucket);
+      await res.body?.cancel();
     },
 
     async deleteProbe(key) {

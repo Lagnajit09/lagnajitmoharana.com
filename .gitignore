@@ -43,3 +43,7 @@ contact-worker/.dev.vars
 
 # Additional Resumes
 LagnajitMoharana_JobResume_*
+
+# Chronicle batch job (chronicle schedule): its output and lock file
+.chronicle-batch.log
+.chronicle-batch.lock

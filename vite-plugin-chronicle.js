@@ -23,7 +23,9 @@ const VIRTUAL_ID = "virtual:chronicle-content";
 const RESOLVED_ID = `\0${VIRTUAL_ID}`;
 const MD_RE = /\.md$/i;
 
-const scan = (root) => scanChronicle(root).files;
+// With CHRONICLE_VAULT_DIR set, `publish: true` notes from the rest of the vault
+// are included too, at the Chronicle path they publish at (see lib/notes.mjs).
+const scan = (root, vaultDir) => scanChronicle(root, { vaultDir }).files;
 
 /**
  * `chronicle pull` leaves .chronicle-release.json in the folder it fills. Its
@@ -44,12 +46,14 @@ function readReleaseMarker(root) {
   }
 }
 
-export default function chronicle({ dir }) {
+export default function chronicle({ dir, vaultDir = null }) {
   const root = dir.split(path.sep).join("/");
-  const inRoot = (file) => {
-    const f = file.split(path.sep).join("/").toLowerCase();
-    return f.startsWith(`${root.toLowerCase()}/`);
-  };
+  const vault = vaultDir ? vaultDir.split(path.sep).join("/") : null;
+  const under = (base, file) => file.split(path.sep).join("/").toLowerCase().startsWith(`${base.toLowerCase()}/`);
+  const inRoot = (file) => under(root, file);
+  // A note elsewhere in the vault may gain or lose `publish: true` on any save.
+  const isVaultNote = (file) =>
+    vault && under(vault, file) && !inRoot(file) && /\.md$/i.test(file) && !/[\\/]\./.test(file.slice(vault.length));
 
   return {
     name: "chronicle-content",
@@ -60,7 +64,7 @@ export default function chronicle({ dir }) {
 
     load(id) {
       if (id !== RESOLVED_ID) return null;
-      const entries = scan(root);
+      const entries = scan(root, vaultDir);
       const imports = [];
       const md = [];
       const files = [];
@@ -83,15 +87,20 @@ export default function chronicle({ dir }) {
     // files flow through Vite's module graph; adding or removing a file changes
     // the import list, so rebuild the virtual module and reload the page.
     configureServer(server) {
-      server.watcher.add(root);
-      const onAddOrRemove = (file) => {
-        if (!inRoot(file)) return;
+      server.watcher.add(vault ?? root);
+      const rescan = () => {
         const mod = server.moduleGraph.getModuleById(RESOLVED_ID);
         if (mod) server.moduleGraph.invalidateModule(mod);
         server.ws.send({ type: "full-reload" });
       };
+      const onAddOrRemove = (file) => {
+        if (inRoot(file) || isVaultNote(file)) rescan();
+      };
       server.watcher.on("add", onAddOrRemove);
       server.watcher.on("unlink", onAddOrRemove);
+      server.watcher.on("change", (file) => {
+        if (isVaultNote(file)) rescan();
+      });
     },
   };
 }
